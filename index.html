@@ -4,7 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Marg'ilon Tibbiy Diagnostika — 24/7 diagnostika va davolash markazi</title>
+  <meta name="theme-color" content="#0B3B66" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="MTD 24/7" />
   <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -113,7 +119,7 @@
         <div style="display:flex;flex-direction:column;gap:12px;font-size:14px;">
           <div><strong>1. Shifokorni tanlaysiz</strong> — har bir shifokor yonida bugungi faol navbat soni ko‘rinadi.</div>
           <div><strong>2. Jonli navbat raqami</strong> — navbat olganingizda darhol “Sizdan oldin nechta odam qoldi” bildirishnomasi chiqadi.</div>
-          <div><strong>3. Elektron retsept</strong> — shifokor yozgan retsept hamkor dorixonalarda maxsus `RX-XXXX` kodi bilan ko‘rinadi.</div>
+          <div><strong>3. Elektron retsept</strong> — shifokor yozgan retsept hamkor dorixonalarda maxsus <strong>RX-XXXX</strong> kodi bilan ko‘rinadi.</div>
           <div><strong>4. Ukol va muolaja nazorati</strong> — muolaja vaqtida hamshira bajarilgan ukol/dori va bemor holatini shaxsiy kabinetingizga kiritadi.</div>
         </div>
         <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border);font-size:13.5px;">
@@ -512,6 +518,34 @@
       document.getElementById("cabPhoneInput").value = `+998${trackedPhone}`;
     }
   </script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      });
+    }
+  </script>
+  <script>
+    // Android/Chrome uchun avtomatik "Ilovani o'rnatish" tugmasi
+    let deferredPrompt = null;
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (document.getElementById("pwaInstallBtn")) return;
+      const btn = document.createElement("button");
+      btn.id = "pwaInstallBtn";
+      btn.type = "button";
+      btn.textContent = "📲 Ilovani o‘rnatish";
+      btn.style.cssText = "position:fixed;right:18px;bottom:18px;z-index:999;background:#0B3B66;color:#fff;border:none;padding:12px 18px;border-radius:999px;font-weight:700;font-size:14px;box-shadow:0 8px 24px rgba(11,59,102,0.3);cursor:pointer;";
+      btn.addEventListener("click", async () => {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        btn.remove();
+      });
+      document.body.appendChild(btn);
+    });
+  </script>
 </body>
 </html>
-
