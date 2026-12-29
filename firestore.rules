@@ -1,13 +1,72 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Marg'ilon Tibbiy Diagnostika v7.0 (faqat shu klinikaga tegishli kolleksiyalar)
-    match /mtd_doctors/{docId} { allow read, write: if true; }
-    match /mtd_nurses/{docId} { allow read, write: if true; }
-    match /mtd_pharmacies/{docId} { allow read, write: if true; }
-    match /mtd_appointments/{docId} { allow read, write: if true; }
-    match /mtd_prescriptions/{docId} { allow read, write: if true; }
-    match /mtd_nurse_tasks/{docId} { allow read, write: if true; }
-    match /mtd_patients/{docId} { allow read, write: if true; }
+    function uid() { return request.auth.uid; }
+    function me() { return get(/databases/$(database)/documents/mtd_staff/$(uid())).data; }
+    function has(roles) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/mtd_staff/$(uid()))
+        && me().active != false && me().role in roles;
+    }
+    function staff() { return has(['admin','doctor','nurse','reception']); }
+    function own() { return request.auth != null && resource.data.ownerUid == uid(); }
+
+    match /mtd_staff/{id} {
+      allow get: if request.auth != null && uid() == id;
+      allow read, write: if has(['admin']);
+    }
+    match /mtd_doctors/{id} {
+      allow read: if request.auth != null;
+      allow write: if has(['admin']);
+    }
+    match /mtd_nurses/{id} { allow read, write: if has(['admin']); }
+    match /mtd_pharmacies/{id} { allow read, write: if has(['admin']); }
+
+    match /mtd_appointments/{id} {
+      allow read: if staff() || own();
+      allow create: if staff() || (request.auth != null
+        && request.resource.data.ownerUid == uid()
+        && request.resource.data.status == 'waiting'
+        && request.resource.data.patientName.size() < 80
+        && request.resource.data.phone.size() < 25
+        && request.resource.data.note.size() < 500);
+      allow update: if staff();
+    }
+
+    match /mtd_push/{id} { allow write: if request.auth != null && uid() == id; }
+
+    match /mtd_counters/{id} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.n == 1;
+      allow update: if request.auth != null
+        && ((request.resource.data.day == resource.data.day && request.resource.data.n == resource.data.n + 1)
+          || (request.resource.data.day > resource.data.day && request.resource.data.n == 1));
+    }
+
+    match /mtd_queue/{id} {
+      allow read: if request.auth != null;
+      allow create: if staff() || (request.auth != null
+        && request.resource.data.keys().hasOnly(['doctorId','queueNumber','status','createdAtMs'])
+        && request.resource.data.status == 'waiting'
+        && getAfter(/databases/$(database)/documents/mtd_appointments/$(id)).data.ownerUid == uid());
+      allow update: if staff();
+    }
+
+    match /mtd_prescriptions/{id} {
+      allow get: if has(['admin','doctor','pharmacy']) || own();
+      allow list: if has(['admin','doctor']) || own();
+      allow create: if has(['doctor']);
+      allow update: if has(['pharmacy'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items','status']);
+    }
+
+    match /mtd_nurse_tasks/{id} {
+      allow read: if has(['admin','doctor','nurse']) || own();
+      allow create: if has(['doctor']);
+      allow update: if has(['admin','nurse']);
+    }
+
+    match /mtd_patients/{id} { allow read, create: if has(['admin','doctor','nurse']); }
   }
 }
+
