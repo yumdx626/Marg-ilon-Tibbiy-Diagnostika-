@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Shifokor paneli — Marg'ilon Tibbiy Diagnostika v7.2</title>
+  <title>Shifokor paneli — Marg'ilon Tibbiy Diagnostika v9</title>
   <meta name="theme-color" content="#0B3B66" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -20,7 +20,7 @@
         <span id="logoMount"></span>
         <span class="brand-text">
           <strong>Marg'ilon Tibbiy Diagnostika</strong>
-          <span>Shifokor ishchi paneli</span>
+          <span>Shifokor ishchi paneli — v9</span>
         </span>
       </a>
       <div style="display:flex;align-items:center;gap:8px;">
@@ -29,18 +29,6 @@
       </div>
     </div>
   </header>
-
-  <div id="loginBox" class="auth-shell">
-    <div class="card">
-      <h2 style="color:var(--navy);margin-bottom:6px;">Shifokor kirish</h2>
-      <p style="font-size:13.5px;color:var(--muted);margin-bottom:16px;">Admin panelida ro‘yxatdan o‘tkazilgan telefon raqami va PIN kodingizni kiriting.</p>
-      <form id="docLoginForm">
-        <div class="form-group"><label>Telefon raqami</label><input type="tel" id="loginPhone" placeholder="+998 90 123 45 67" required /></div>
-        <div class="form-group"><label>PIN kod</label><input type="password" id="loginPin" placeholder="••••" required /></div>
-        <button type="submit" class="btn btn-primary btn-block">Kirish</button>
-      </form>
-    </div>
-  </div>
 
   <main id="docApp" class="container section hidden">
     <div class="tabs">
@@ -93,7 +81,6 @@
             <div class="form-group"><label>Telefon raqami</label><input id="rxPhone" type="tel" placeholder="+998 90 123 45 67" required /></div>
           </div>
           <div class="form-group"><label>Tashxis (qisqacha)</label><input id="rxDiag" placeholder="Masalan: ORVI" /></div>
-
           <div class="form-group">
             <label>Dorilar (har bir qatorda: Dori nomi — Doza/ichish tartibi)</label>
             <textarea id="rxItems" placeholder="Amoksitsillin 500mg — kuniga 3 mahal 5 kun&#10;Paratsetamol — harorat ko'tarilganda" required></textarea>
@@ -129,6 +116,7 @@
           <button type="submit" class="btn btn-teal">Hamshiraga yuborish</button>
         </form>
       </div>
+
       <div class="card table-wrap">
         <h3 style="color:var(--navy);margin-bottom:10px;">Oxirgi topshiriqlar va hamshira qayd etgan bemor holatlari</h3>
         <table>
@@ -140,17 +128,18 @@
   </main>
 
   <script type="module">
+    import { gate, logout, setAppt } from "./mtd-secure.js";
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
-      getFirestore, collection, getDocs, addDoc, updateDoc, doc, query, where, onSnapshot, serverTimestamp
+      getFirestore, collection, setDoc, addDoc, doc, onSnapshot, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-    import { firebaseConfig, COLLECTIONS, LOGO_SVG, esc, cleanPhone, genCode, todayISO, showToast } from "./firebase-config.js";
+    import { firebaseConfig, COLLECTIONS, LOGO_SVG, esc, cleanPhone, showToast } from "./firebase-config.js";
 
     document.getElementById("logoMount").innerHTML = LOGO_SVG;
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
-    let currentDoc = JSON.parse(localStorage.getItem("mtd_doctor") || "null");
+    const currentDoc = await gate("doctor");
 
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -162,8 +151,22 @@
       });
     });
 
+    const ownersByKey = {};
+    const ownersByPhone = {};
+    function rememberOwner(name, phone, uid) {
+      if (!uid) return;
+      const pk = cleanPhone(phone);
+      const nk = String(name || "").trim().toLowerCase();
+      if (nk && pk) ownersByKey[`${nk}|${pk}`] = uid;
+      if (pk) ownersByPhone[pk] = uid;
+    }
+    function resolveOwnerUid(name, phone) {
+      const pk = cleanPhone(phone);
+      const nk = String(name || "").trim().toLowerCase();
+      return ownersByKey[`${nk}|${pk}`] || ownersByPhone[pk] || "";
+    }
+
     function openApp() {
-      document.getElementById("loginBox").classList.add("hidden");
       document.getElementById("docApp").classList.remove("hidden");
       document.getElementById("logoutBtn").classList.remove("hidden");
       const badge = document.getElementById("docBadge");
@@ -178,18 +181,20 @@
         const mineAll = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
           .filter((a) => a.doctorId === currentDoc.id);
 
-        // Faol navbat: faqat "waiting" va "calling" (tugaganlar bu yerdan darhol chiqadi)
+        // Barcha navbatlardan ownerUid ni eslab qolish (Retsept/Ukol bemor kabinetida chiqishi uchun)
+        mineAll.forEach((a) => rememberOwner(a.patientName, a.phone, a.ownerUid));
+
+        // Faol navbat: faqat "waiting" va "calling"
         const activeList = mineAll
           .filter((a) => (a.status === "waiting" || a.status === "calling") && (now - (a.createdAtMs || 0)) < DAY_MS)
-          .sort((a, b) => (a.queueNumber || 0) - (b.queueNumber || 0));
+          .sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
 
         // Oxirgi 24 soatda tugallanganlar
         const doneList = mineAll
           .filter((a) => a.status === "done" && (now - (a.doneAtMs || a.createdAtMs || 0)) < DAY_MS)
           .sort((a, b) => (b.doneAtMs || b.createdAtMs || 0) - (a.doneAtMs || a.createdAtMs || 0));
 
-        // Hozirda klinikada qolgan bemorlar (javob berilmaguncha ko'rinib turadi)
-
+        // Hozirda klinikada qolgan bemorlar
         const stayedList = mineAll
           .filter((a) => a.status === "done" && a.stayStatus === "stayed")
           .sort((a, b) => (b.doneAtMs || b.createdAtMs || 0) - (a.doneAtMs || a.createdAtMs || 0));
@@ -208,7 +213,7 @@
               ${a.status === "waiting" ? `<button class="btn btn-sm btn-warn call-btn" data-id="${a.id}">Chaqirish</button>` : ""}
               <button class="btn btn-sm btn-teal finish-stay-btn" data-id="${a.id}" data-stay="stayed">Qoldi</button>
               <button class="btn btn-sm btn-ok finish-left-btn" data-id="${a.id}" data-stay="left">Qolmadi</button>
-              <button class="btn btn-sm btn-outline fill-btn" data-name="${esc(a.patientName)}" data-phone="${esc(a.phone)}">Retsept/Ukol</button>
+              <button class="btn btn-sm btn-outline fill-btn" data-name="${esc(a.patientName)}" data-phone="${esc(a.phone)}" data-uid="${esc(a.ownerUid || "")}">Retsept/Ukol</button>
             </td>
           </tr>
         `).join("") || '<tr><td colspan="6">Hozircha faol navbat yo‘q.</td></tr>';
@@ -227,7 +232,7 @@
               <td>${fmtShortTime(a.doneAtMs || a.createdAtMs)}</td>
               <td style="white-space:nowrap;">
                 ${isStayed ? `<button class="btn btn-sm btn-ok discharge-btn" data-id="${a.id}">Javob berildi</button>` : ""}
-                <button class="btn btn-sm btn-outline fill-btn" data-name="${esc(a.patientName)}" data-phone="${esc(a.phone)}">Retsept/Ukol</button>
+                <button class="btn btn-sm btn-outline fill-btn" data-name="${esc(a.patientName)}" data-phone="${esc(a.phone)}" data-uid="${esc(a.ownerUid || "")}">Retsept/Ukol</button>
               </td>
             </tr>
           `;
@@ -242,17 +247,18 @@
             <td>${fmtShortTime(a.doneAtMs || a.createdAtMs)}</td>
             <td style="white-space:nowrap;">
               <button class="btn btn-sm btn-ok discharge-btn" data-id="${a.id}">Javob berildi (Ketdi)</button>
-              <button class="btn btn-sm btn-outline fill-btn" data-name="${esc(a.patientName)}" data-phone="${esc(a.phone)}">Retsept/Ukol</button>
+              <button class="btn btn-sm btn-outline fill-btn" data-name="${esc(a.patientName)}" data-phone="${esc(a.phone)}" data-uid="${esc(a.ownerUid || "")}">Retsept/Ukol</button>
             </td>
           </tr>
         `).join("") || '<tr><td colspan="6">Hozircha klinikada qolgan bemorlar yo‘q.</td></tr>';
 
         document.querySelectorAll(".call-btn").forEach((b) => {
           b.onclick = async () => {
-            await updateDoc(doc(db, COLLECTIONS.appointments, b.dataset.id), { status: "calling", calledAtMs: Date.now() });
+            await setAppt(db, b.dataset.id, { status: "calling", calledAtMs: Date.now() });
             showToast("Bemor chaqirildi — ekranida bildirishnoma chiqdi!", "ok");
           };
         });
+
         document.querySelectorAll(".finish-stay-btn, .finish-left-btn").forEach((b) => {
           b.onclick = async () => {
             const stayed = b.dataset.stay === "stayed";
@@ -260,7 +266,7 @@
             if (stayed) {
               wardRoom = (prompt("Bemor qaysi xona / palatada qoladi? (masalan: 204-palata)", "") || "").trim();
             }
-            await updateDoc(doc(db, COLLECTIONS.appointments, b.dataset.id), {
+            await setAppt(db, b.dataset.id, {
               status: "done",
               stayStatus: stayed ? "stayed" : "left",
               stayLabel: stayed ? "Klinikada qoldi" : "Klinikada qolmadi",
@@ -270,9 +276,10 @@
             showToast(stayed ? `Yakunlandi: klinikada QOLDI (${wardRoom || "palata"}). Navbat siljidi!` : "Yakunlandi: bemor QOLMADI (ketdi). Navbat siljidi!", "ok");
           };
         });
+
         document.querySelectorAll(".discharge-btn").forEach((b) => {
           b.onclick = async () => {
-            await updateDoc(doc(db, COLLECTIONS.appointments, b.dataset.id), {
+            await setAppt(db, b.dataset.id, {
               stayStatus: "left",
               stayLabel: "Klinikada qolmadi (Javob berildi)",
               dischargedAtMs: Date.now()
@@ -280,12 +287,13 @@
             showToast("Bemorga javob berildi — ro‘yxatdan chiqarildi.", "info");
           };
         });
+
         document.querySelectorAll(".fill-btn").forEach((b) => {
+          if (b.dataset.uid) rememberOwner(b.dataset.name, b.dataset.phone, b.dataset.uid);
           b.onclick = () => {
             document.getElementById("rxPatient").value = b.dataset.name;
             document.getElementById("rxPhone").value = b.dataset.phone;
             document.getElementById("tkPatient").value = b.dataset.name;
-
             document.getElementById("tkPhone").value = b.dataset.phone;
             document.querySelector('.tab-btn[data-tab="tabNurseAssign"]').click();
           };
@@ -309,38 +317,27 @@
       });
     }
 
-    document.getElementById("docLoginForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const phoneKey = cleanPhone(document.getElementById("loginPhone").value);
-      const pin = document.getElementById("loginPin").value.trim();
-      const snap = await getDocs(query(collection(db, COLLECTIONS.doctors), where("phoneKey", "==", phoneKey)));
-      const found = snap.docs.map((d) => ({ id: d.id, ...d.data() })).find((d) => String(d.pin) === pin && d.active !== false);
-      if (!found) {
-        showToast("Telefon raqami, PIN noto‘g‘ri yoki akkaunt bloklangan.", "danger");
-        return;
-      }
-      currentDoc = found;
-      localStorage.setItem("mtd_doctor", JSON.stringify(found));
-      openApp();
-    });
-
-    document.getElementById("logoutBtn").addEventListener("click", () => {
-      localStorage.removeItem("mtd_doctor");
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await logout();
       location.reload();
     });
 
     document.getElementById("rxForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const code = genCode("RX");
+      const code = "RX-" + [...crypto.getRandomValues(new Uint8Array(8))].map((n) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n % 32]).join("");
+      const patientName = document.getElementById("rxPatient").value.trim();
       const phone = document.getElementById("rxPhone").value.trim();
+      const ownerUid = resolveOwnerUid(patientName, phone);
       const rawItems = document.getElementById("rxItems").value.split("\n").map((l) => l.trim()).filter(Boolean);
       const items = rawItems.map((line) => {
-        const [name, ...rest] = line.split(/[—-]/);
-        return { name: (name || line).trim(), dose: rest.join("-").trim(), given: false, givenBy: "" };
+        const [name, ...rest] = line.split(/\s+-\s+|\s*[—–]\s*/);
+        return { name: (name || line).trim(), dose: rest.join(" - ").trim(), given: false, givenBy: "" };
       });
-      await addDoc(collection(db, COLLECTIONS.prescriptions), {
+
+      await setDoc(doc(db, COLLECTIONS.prescriptions, code), {
+        ownerUid,
         code,
-        patientName: document.getElementById("rxPatient").value.trim(),
+        patientName,
         phone,
         phoneKey: cleanPhone(phone),
         diagnosis: document.getElementById("rxDiag").value.trim(),
@@ -351,9 +348,10 @@
         createdAtMs: Date.now(),
         createdAt: serverTimestamp()
       });
+
       const res = document.getElementById("rxResult");
       res.classList.remove("hidden");
-      res.innerHTML = `<div><strong>✅ Retsept yaratildi!</strong> Bemor dorixonaga borib <strong>${esc(code)}</strong> kodini aytishi kifoya.</div>`;
+      res.innerHTML = `<div><strong>✅ Retsept yaratildi!</strong> Bemor dorixonaga borib <strong>${esc(code)}</strong> kodini aytishi kifoya.${ownerUid ? "" : "<br/><small>Eslatma: bu bemor onlayn navbatda topilmagani uchun retsept kabinetga avtomatik ulanmadi — RX kodini bemorga bering.</small>"}</div>`;
       e.target.reset();
     });
 
@@ -361,9 +359,13 @@
       e.preventDefault();
       const rawTime = document.getElementById("tkTime").value;
       const ms = rawTime ? new Date(rawTime).getTime() : Date.now();
+      const patientName = document.getElementById("tkPatient").value.trim();
       const phone = document.getElementById("tkPhone").value.trim();
+      const ownerUid = resolveOwnerUid(patientName, phone);
+
       await addDoc(collection(db, COLLECTIONS.nurseTasks), {
-        patientName: document.getElementById("tkPatient").value.trim(),
+        ownerUid,
+        patientName,
         phone,
         phoneKey: cleanPhone(phone),
         type: document.getElementById("tkType").value,
@@ -378,10 +380,15 @@
         createdAtMs: Date.now(),
         createdAt: serverTimestamp()
       });
-      e.target.reset();
-      showToast("Hamshira paneliga yuborildi — vaqti kelganda bildirishnoma boradi!", "ok");
-    });
 
+      e.target.reset();
+      showToast(
+        ownerUid
+          ? "Hamshira paneliga yuborildi — bemor kabinetiga ham ulandi!"
+          : "Hamshira paneliga yuborildi (eslatma: bemor onlayn navbatda topilmadi).",
+        ownerUid ? "ok" : "warn"
+      );
+    });
 
     if (currentDoc) openApp();
   </script>
@@ -394,5 +401,3 @@
   </script>
 </body>
 </html>
-
- 

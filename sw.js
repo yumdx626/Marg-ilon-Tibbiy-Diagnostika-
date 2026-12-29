@@ -1,5 +1,5 @@
-// Marg'ilon Tibbiy Diagnostika v7.0 — PWA Service Worker
-const CACHE_NAME = 'mtd-v7-pwa-v1';
+// Marg'ilon Tibbiy Diagnostika v9 — PWA Service Worker + Web Push
+const CACHE_NAME = 'mtd-v9';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -47,3 +47,19 @@ self.addEventListener('fetch', (event) => {
       .catch(() => caches.match(req).then((cached) => cached || caches.match('/index.html')))
   );
 });
+
+self.addEventListener('push', (event) => {
+  const d = event.data ? event.data.json() : {};
+  event.waitUntil(self.registration.showNotification(d.title || 'Navbat', {
+    body: d.body,
+    icon: '/icon-192.png',
+    tag: d.tag || 'navbat',
+    renotify: true
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(clients.openWindow('/'));
+});
+

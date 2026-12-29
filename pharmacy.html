@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dorixona paneli — Marg'ilon Tibbiy Diagnostika v7.2</title>
+  <title>Dorixona paneli — Marg'ilon Tibbiy Diagnostika v9</title>
   <meta name="theme-color" content="#0B3B66" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -20,7 +20,7 @@
         <span id="logoMount"></span>
         <span class="brand-text">
           <strong>Marg'ilon Tibbiy Diagnostika</strong>
-          <span>Hamkor dorixonalar paneli</span>
+          <span>Hamkor dorixonalar paneli — v9</span>
         </span>
       </a>
       <div style="display:flex;align-items:center;gap:8px;">
@@ -30,59 +30,45 @@
     </div>
   </header>
 
-  <div id="loginBox" class="auth-shell">
-    <div class="card">
-      <h2 style="color:var(--navy);margin-bottom:6px;">Dorixona kirish</h2>
-      <p style="font-size:13.5px;color:var(--muted);margin-bottom:16px;">Admin panelida ro‘yxatdan o‘tkazilgan telefon raqami va PIN kodingizni kiriting.</p>
-      <form id="phLoginForm">
-        <div class="form-group"><label>Telefon raqami</label><input type="tel" id="loginPhone" placeholder="+998 93 345 67 89" required /></div>
-        <div class="form-group"><label>PIN kod</label><input type="password" id="loginPin" placeholder="••••" required /></div>
-        <button type="submit" class="btn btn-primary btn-block">Kirish</button>
-      </form>
-    </div>
-  </div>
-
   <main id="phApp" class="container section hidden">
     <div class="card" style="margin-bottom:16px;">
       <form id="rxSearchForm" style="display:flex;gap:10px;flex-wrap:wrap;">
-        <input id="rxQuery" placeholder="Retsept kodi (RX-XXXX) yoki bemor telefon raqami" style="flex:1;min-width:220px;" />
+        <input id="rxQuery" placeholder="To‘liq retsept kodi (masalan: RX-ABCD1234)" style="flex:1;min-width:220px;" required />
         <button type="submit" class="btn btn-teal">Qidirish</button>
-        <button type="button" id="resetSearch" class="btn btn-outline">Barchasi</button>
+        <button type="button" id="resetSearch" class="btn btn-outline">Tozalash</button>
       </form>
+      <p style="font-size:12.5px;color:var(--muted);margin-top:8px;">Xavfsizlik uchun faqat bemor taqdim etgan to‘liq <strong>RX-...</strong> kodi bo‘yicha qidiriladi.</p>
     </div>
 
     <div id="rxList" class="grid-2"></div>
   </main>
 
   <script type="module">
+    import { gate, logout } from "./mtd-secure.js";
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import {
-      getFirestore, collection, getDocs, query, where, onSnapshot, updateDoc, doc
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-    import { firebaseConfig, COLLECTIONS, LOGO_SVG, esc, cleanPhone, fmtDateTime, showToast } from "./firebase-config.js";
+    import { getFirestore, getDoc, updateDoc, doc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { firebaseConfig, COLLECTIONS, LOGO_SVG, esc, fmtDateTime, showToast } from "./firebase-config.js";
 
     document.getElementById("logoMount").innerHTML = LOGO_SVG;
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
-    let currentPh = JSON.parse(localStorage.getItem("mtd_pharmacy") || "null");
-    let allRx = [];
-    let filterText = "";
+    const currentPh = await gate("pharmacy");
+    let currentRxList = [];
+    let searched = false;
 
     function renderRx() {
       const box = document.getElementById("rxList");
-      let rows = [...allRx].sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
-      if (filterText) {
-        const q = filterText.toUpperCase();
-        const pk = cleanPhone(filterText);
-        rows = rows.filter((r) => (r.code || "").toUpperCase().includes(q) || (pk.length >= 4 && (r.phoneKey || "").includes(pk)));
+      if (!searched) {
+        box.innerHTML = '<div class="card">Retseptni ko‘rish uchun yuqoriga to‘liq <strong>RX-...</strong> kodini kiriting.</div>';
+        return;
       }
-      if (!rows.length) {
-        box.innerHTML = '<div class="card">Retseptlar topilmadi.</div>';
+      if (!currentRxList.length) {
+        box.innerHTML = '<div class="card">Bunday kodli retsept topilmadi.</div>';
         return;
       }
 
-      box.innerHTML = rows.map((rx) => {
+      box.innerHTML = currentRxList.map((rx) => {
         const statusPill = rx.status === "dispensed"
           ? '<span class="pill pill-ok">Berildi ✅</span>'
           : (rx.status === "partial" ? '<span class="pill pill-warn">Qisman berildi</span>' : '<span class="pill pill-info">Faol</span>');
@@ -93,7 +79,6 @@
               ${statusPill}
             </div>
             <div style="font-size:13.5px;margin-bottom:8px;">
-
               <strong>Bemor:</strong> ${esc(rx.patientName)} (${esc(rx.phone || "-")})<br/>
               <strong>Shifokor:</strong> ${esc(rx.doctorName || "-")} • ${fmtDateTime(rx.createdAtMs)}
             </div>
@@ -117,7 +102,7 @@
 
       box.querySelectorAll(".give-btn").forEach((btn) => {
         btn.onclick = async () => {
-          const rx = allRx.find((r) => r.id === btn.dataset.id);
+          const rx = currentRxList.find((r) => r.id === btn.dataset.id);
           if (!rx) return;
           const idx = Number(btn.dataset.idx);
           const items = [...(rx.items || [])];
@@ -127,53 +112,49 @@
             items,
             status: allGiven ? "dispensed" : "partial"
           });
+          rx.items = items;
+          rx.status = allGiven ? "dispensed" : "partial";
+          renderRx();
           showToast("✅ Dori berildi deb belgilandi!", "ok");
         };
       });
     }
 
     function openApp() {
-      document.getElementById("loginBox").classList.add("hidden");
       document.getElementById("phApp").classList.remove("hidden");
       document.getElementById("logoutBtn").classList.remove("hidden");
       const badge = document.getElementById("phBadge");
       badge.classList.remove("hidden");
       badge.textContent = currentPh.name;
-
-      onSnapshot(collection(db, COLLECTIONS.prescriptions), (snap) => {
-        allRx = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        renderRx();
-      });
+      renderRx();
     }
 
-    document.getElementById("phLoginForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const phoneKey = cleanPhone(document.getElementById("loginPhone").value);
-      const pin = document.getElementById("loginPin").value.trim();
-      const snap = await getDocs(query(collection(db, COLLECTIONS.pharmacies), where("phoneKey", "==", phoneKey)));
-      const found = snap.docs.map((d) => ({ id: d.id, ...d.data() })).find((p) => String(p.pin) === pin && p.active !== false);
-      if (!found) {
-        showToast("Telefon raqami, PIN noto‘g‘ri yoki dorixona bloklangan.", "danger");
-        return;
-      }
-      currentPh = found;
-      localStorage.setItem("mtd_pharmacy", JSON.stringify(found));
-      openApp();
-    });
-
-    document.getElementById("logoutBtn").addEventListener("click", () => {
-      localStorage.removeItem("mtd_pharmacy");
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await logout();
       location.reload();
     });
 
-    document.getElementById("rxSearchForm").addEventListener("submit", (e) => {
+    document.getElementById("rxSearchForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      filterText = document.getElementById("rxQuery").value.trim();
-      renderRx();
+      const code = document.getElementById("rxQuery").value.trim().toUpperCase();
+      if (!code || code.includes("/")) {
+        showToast("To‘g‘ri RX kodini kiriting.", "warn");
+        return;
+      }
+      try {
+        const s = await getDoc(doc(db, COLLECTIONS.prescriptions, code));
+        searched = true;
+        currentRxList = s.exists() ? [{ id: s.id, ...s.data() }] : [];
+        renderRx();
+      } catch (err) {
+        console.error(err);
+        showToast("Qidirishda xatolik yuz berdi.", "danger");
+      }
     });
 
     document.getElementById("resetSearch").addEventListener("click", () => {
-      filterText = "";
+      searched = false;
+      currentRxList = [];
       document.getElementById("rxQuery").value = "";
       renderRx();
     });
@@ -190,4 +171,3 @@
 </body>
 </html>
 
- 

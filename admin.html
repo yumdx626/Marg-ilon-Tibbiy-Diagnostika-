@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin paneli — Marg'ilon Tibbiy Diagnostika v7.2</title>
+  <title>Admin paneli — Marg'ilon Tibbiy Diagnostika v9</title>
   <meta name="theme-color" content="#0B3B66" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -24,7 +24,7 @@
         </span>
       </a>
       <div style="display:flex;align-items:center;gap:10px;">
-        <span class="badge-247">Admin v7.2</span>
+        <span class="badge-247">Admin v9</span>
         <button id="logoutBtn" class="btn btn-outline btn-sm hidden">Chiqish</button>
       </div>
     </div>
@@ -77,14 +77,14 @@
             <div class="form-group"><label>Lavozimi / Mutaxassisligi</label><input id="docPos" placeholder="Nevropatolog / UTT shifokori" required /></div>
             <div class="form-group"><label>Xona raqami</label><input id="docRoom" placeholder="104-xona" /></div>
             <div class="form-group"><label>Ish vaqti</label><input id="docHours" placeholder="08:00 - 18:00 yoki 24/7" value="24/7" /></div>
-            <div class="form-group"><label>Kirish PIN kodi</label><input id="docPin" placeholder="Masalan: 4582" required /></div>
+            <div class="form-group"><label>Email va parol</label><input id="docEmail" type="email" placeholder="Email" required /><input id="docPin" type="password" minlength="10" placeholder="Parol (kamida 10 belgi)" required style="margin-top:6px;" /></div>
           </div>
           <button type="submit" class="btn btn-primary">Shifokorni qo‘shish</button>
         </form>
       </div>
       <div class="card table-wrap">
         <table>
-          <thead><tr><th>Ismi</th><th>Telefon</th><th>Lavozimi</th><th>Xona</th><th>PIN</th><th>Holat</th><th>Amal</th></tr></thead>
+          <thead><tr><th>Ismi</th><th>Telefon</th><th>Lavozimi</th><th>Xona</th><th>Parol</th><th>Holat</th><th>Amal</th></tr></thead>
           <tbody id="doctorsBody"></tbody>
         </table>
       </div>
@@ -93,7 +93,6 @@
     <!-- Nurses -->
     <section id="panelNurses" class="hidden">
       <div class="card" style="margin-bottom:16px;">
-
         <h3 style="color:var(--navy);margin-bottom:12px;">Yangi hamshirani ro‘yxatdan o‘tkazish</h3>
         <form id="addNurseForm">
           <div class="form-grid">
@@ -108,14 +107,14 @@
                 <option value="24/7">24/7</option>
               </select>
             </div>
-            <div class="form-group"><label>Kirish PIN kodi</label><input id="nursePin" placeholder="Masalan: 7741" required /></div>
+            <div class="form-group"><label>Email va parol</label><input id="nurseEmail" type="email" placeholder="Email" required /><input id="nursePin" type="password" minlength="10" placeholder="Parol (kamida 10 belgi)" required style="margin-top:6px;" /></div>
           </div>
           <button type="submit" class="btn btn-teal">Hamshirani qo‘shish</button>
         </form>
       </div>
       <div class="card table-wrap">
         <table>
-          <thead><tr><th>Ismi</th><th>Telefon</th><th>Lavozimi</th><th>Smena</th><th>PIN</th><th>Holat</th><th>Amal</th></tr></thead>
+          <thead><tr><th>Ismi</th><th>Telefon</th><th>Lavozimi</th><th>Smena</th><th>Parol</th><th>Holat</th><th>Amal</th></tr></thead>
           <tbody id="nursesBody"></tbody>
         </table>
       </div>
@@ -132,14 +131,14 @@
             <div class="form-group"><label>Telefon raqami</label><input id="phPhone" type="tel" placeholder="+998 93 345 67 89" required /></div>
             <div class="form-group"><label>Lavozimi (mas’ul)</label><input id="phPos" placeholder="Farmatsevt / Rahbar" required /></div>
             <div class="form-group"><label>Manzil</label><input id="phAddr" placeholder="Mustaqillik ko‘chasi, 408" /></div>
-            <div class="form-group"><label>Kirish PIN kodi</label><input id="phPin" placeholder="Masalan: 9012" required /></div>
+            <div class="form-group"><label>Email va parol</label><input id="phEmail" type="email" placeholder="Email" required /><input id="phPin" type="password" minlength="10" placeholder="Parol (kamida 10 belgi)" required style="margin-top:6px;" /></div>
           </div>
           <button type="submit" class="btn btn-primary">Dorixonani qo‘shish</button>
         </form>
       </div>
       <div class="card table-wrap">
         <table>
-          <thead><tr><th>Dorixona</th><th>Mas’ul ismi</th><th>Telefon</th><th>Lavozimi</th><th>PIN</th><th>Holat</th><th>Amal</th></tr></thead>
+          <thead><tr><th>Dorixona</th><th>Mas’ul ismi</th><th>Telefon</th><th>Lavozimi</th><th>Parol</th><th>Holat</th><th>Amal</th></tr></thead>
           <tbody id="pharmaciesBody"></tbody>
         </table>
       </div>
@@ -176,20 +175,19 @@
   </main>
 
   <script type="module">
+    import { createStaff } from "./mtd-secure.js";
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
-      getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, where, serverTimestamp
+      getFirestore, collection, getDoc, updateDoc, deleteDoc, doc, onSnapshot, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-    import { firebaseConfig, COLLECTIONS, LOGO_SVG, esc, cleanPhone, todayISO, showToast } from "./firebase-config.js";
+    import { firebaseConfig, COLLECTIONS, LOGO_SVG, esc, cleanPhone, showToast } from "./firebase-config.js";
 
     document.getElementById("logoMount").innerHTML = LOGO_SVG;
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
-
     let unsubs = [];
-
 
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -204,7 +202,18 @@
     document.getElementById("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       try {
-        await signInWithEmailAndPassword(auth, document.getElementById("loginEmail").value.trim(), document.getElementById("loginPass").value);
+        const cred = await signInWithEmailAndPassword(
+          auth,
+          document.getElementById("loginEmail").value.trim(),
+          document.getElementById("loginPass").value
+        );
+        const s = await getDoc(doc(db, "mtd_staff", cred.user.uid));
+        const d = s.data();
+        if (!d || d.active === false || d.role !== "admin") {
+          await signOut(auth);
+          showToast("Bu akkauntda admin huquqi yo‘q.", "danger");
+          return;
+        }
         showToast("Admin paneliga xush kelibsiz!", "ok");
       } catch {
         showToast("Email yoki parol noto‘g‘ri.", "danger");
@@ -226,7 +235,7 @@
             <td>${esc(d.phone)}</td>
             <td>${esc(d.position)}</td>
             <td>${esc(d.room || "-")}</td>
-            <td><code>${esc(d.pin)}</code></td>
+            <td><code>••••</code></td>
             <td><span class="pill ${d.active === false ? "pill-danger" : "pill-ok"}">${d.active === false ? "To‘xtatilgan" : "Faol"}</span></td>
             <td style="white-space:nowrap;">
               <button class="btn btn-sm btn-outline toggle-btn" data-col="${COLLECTIONS.doctors}" data-id="${d.id}" data-active="${d.active !== false}">${d.active === false ? "Yoqish" : "Bloklash"}</button>
@@ -246,7 +255,7 @@
             <td>${esc(n.phone)}</td>
             <td>${esc(n.position)}</td>
             <td>${esc(n.shift || "-")}</td>
-            <td><code>${esc(n.pin)}</code></td>
+            <td><code>••••</code></td>
             <td><span class="pill ${n.active === false ? "pill-danger" : "pill-ok"}">${n.active === false ? "To‘xtatilgan" : "Faol"}</span></td>
             <td style="white-space:nowrap;">
               <button class="btn btn-sm btn-outline toggle-btn" data-col="${COLLECTIONS.nurses}" data-id="${n.id}" data-active="${n.active !== false}">${n.active === false ? "Yoqish" : "Bloklash"}</button>
@@ -266,7 +275,7 @@
             <td>${esc(p.ownerName || "-")}</td>
             <td>${esc(p.phone)}</td>
             <td>${esc(p.position || "-")}</td>
-            <td><code>${esc(p.pin)}</code></td>
+            <td><code>••••</code></td>
             <td><span class="pill ${p.active === false ? "pill-danger" : "pill-ok"}">${p.active === false ? "To‘xtatilgan" : "Faol"}</span></td>
             <td style="white-space:nowrap;">
               <button class="btn btn-sm btn-outline toggle-btn" data-col="${COLLECTIONS.pharmacies}" data-id="${p.id}" data-active="${p.active !== false}">${p.active === false ? "Yoqish" : "Bloklash"}</button>
@@ -285,7 +294,6 @@
         const stayed = all.filter((a) => a.status === "done" && a.stayStatus === "stayed");
 
         document.getElementById("kpiAppts").textContent = recent.length;
-
         document.getElementById("admStayedBadge").textContent = stayed.length;
 
         document.getElementById("admStayedBody").innerHTML = stayed.map((a) => `
@@ -329,12 +337,14 @@
         btn.onclick = async () => {
           const isActive = btn.dataset.active === "true";
           await updateDoc(doc(db, btn.dataset.col, btn.dataset.id), { active: !isActive });
+          await updateDoc(doc(db, "mtd_staff", btn.dataset.id), { active: !isActive });
           showToast(isActive ? "Bloklandi" : "Faollashtirildi", "info");
         };
       });
       document.querySelectorAll(".del-btn").forEach((btn) => {
         btn.onclick = async () => {
           if (!confirm("Rostdan o‘chirmoqchimisiz?")) return;
+          await deleteDoc(doc(db, "mtd_staff", btn.dataset.id));
           await deleteDoc(doc(db, btn.dataset.col, btn.dataset.id));
           showToast("O‘chirildi", "warn");
         };
@@ -344,14 +354,13 @@
     document.getElementById("addDoctorForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const phone = document.getElementById("docPhone").value.trim();
-      await addDoc(collection(db, COLLECTIONS.doctors), {
+      await createStaff("doctor", "docEmail", "docPin", COLLECTIONS.doctors, {
         name: document.getElementById("docName").value.trim(),
         phone,
         phoneKey: cleanPhone(phone),
         position: document.getElementById("docPos").value.trim(),
         room: document.getElementById("docRoom").value.trim(),
         workHours: document.getElementById("docHours").value.trim() || "24/7",
-        pin: document.getElementById("docPin").value.trim(),
         active: true,
         createdAt: serverTimestamp()
       });
@@ -362,13 +371,12 @@
     document.getElementById("addNurseForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const phone = document.getElementById("nursePhone").value.trim();
-      await addDoc(collection(db, COLLECTIONS.nurses), {
+      await createStaff("nurse", "nurseEmail", "nursePin", COLLECTIONS.nurses, {
         name: document.getElementById("nurseName").value.trim(),
         phone,
         phoneKey: cleanPhone(phone),
         position: document.getElementById("nursePos").value.trim(),
         shift: document.getElementById("nurseShift").value,
-        pin: document.getElementById("nursePin").value.trim(),
         active: true,
         createdAt: serverTimestamp()
       });
@@ -379,15 +387,13 @@
     document.getElementById("addPharmacyForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const phone = document.getElementById("phPhone").value.trim();
-      await addDoc(collection(db, COLLECTIONS.pharmacies), {
+      await createStaff("pharmacy", "phEmail", "phPin", COLLECTIONS.pharmacies, {
         name: document.getElementById("phName").value.trim(),
-
         ownerName: document.getElementById("phOwner").value.trim(),
         phone,
         phoneKey: cleanPhone(phone),
         position: document.getElementById("phPos").value.trim(),
         address: document.getElementById("phAddr").value.trim(),
-        pin: document.getElementById("phPin").value.trim(),
         active: true,
         createdAt: serverTimestamp()
       });
@@ -395,12 +401,32 @@
       showToast("Dorixona ro‘yxatdan o‘tkazildi!", "ok");
     });
 
-    onAuthStateChanged(auth, (user) => {
-      document.getElementById("authBox").classList.toggle("hidden", !!user);
-      document.getElementById("adminApp").classList.toggle("hidden", !user);
-      document.getElementById("logoutBtn").classList.toggle("hidden", !user);
-      if (user) startListeners();
-      else unsubs.forEach((fn) => fn());
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        unsubs.forEach((fn) => fn());
+        unsubs = [];
+        document.getElementById("authBox").classList.remove("hidden");
+        document.getElementById("adminApp").classList.add("hidden");
+        document.getElementById("logoutBtn").classList.add("hidden");
+        return;
+      }
+      try {
+        const s = await getDoc(doc(db, "mtd_staff", user.uid));
+        const d = s.data();
+        if (!d || d.active === false || d.role !== "admin") {
+          document.getElementById("authBox").classList.remove("hidden");
+          document.getElementById("adminApp").classList.add("hidden");
+          document.getElementById("logoutBtn").classList.add("hidden");
+          return;
+        }
+        document.getElementById("authBox").classList.add("hidden");
+        document.getElementById("adminApp").classList.remove("hidden");
+        document.getElementById("logoutBtn").classList.remove("hidden");
+        startListeners();
+      } catch {
+        document.getElementById("authBox").classList.remove("hidden");
+        document.getElementById("adminApp").classList.add("hidden");
+      }
     });
   </script>
   <script>
@@ -412,3 +438,4 @@
   </script>
 </body>
 </html>
+

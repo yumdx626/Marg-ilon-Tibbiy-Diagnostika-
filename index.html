@@ -93,24 +93,27 @@
           <div class="form-group">
             <label for="bookDoctor">Shifokorni tanlang</label>
             <select id="bookDoctor" required>
-
               <option value="">Shifokorlar yuklanmoqda...</option>
             </select>
           </div>
           <div class="form-grid">
             <div class="form-group">
               <label for="bookName">Ism va familiyangiz</label>
-              <input type="text" id="bookName" placeholder="Masalan: Karimov Aziz" required />
+              <input type="text" id="bookName" maxlength="79" placeholder="Masalan: Karimov Aziz" required />
             </div>
             <div class="form-group">
               <label for="bookPhone">Telefon raqamingiz</label>
-              <input type="tel" id="bookPhone" placeholder="+998 90 123 45 67" required />
+              <input type="tel" id="bookPhone" maxlength="24" placeholder="+998 90 123 45 67" required />
             </div>
           </div>
           <div class="form-group">
             <label for="bookNote">Shikoyat yoki izoh (ixtiyoriy)</label>
-            <textarea id="bookNote" placeholder="Qisqacha yozishingiz mumkin..."></textarea>
+            <textarea id="bookNote" maxlength="499" placeholder="Qisqacha yozishingiz mumkin..."></textarea>
           </div>
+          <label style="display:flex;gap:8px;font-size:13px;margin-bottom:10px;align-items:flex-start;">
+            <input type="checkbox" required style="width:auto;margin-top:3px;" />
+            <span>Ismim, telefonim va shikoyatim navbat hamda davolash uchun saqlanishiga va klinika xodimlari ko‘rishiga roziman.</span>
+          </label>
           <button type="submit" id="bookSubmitBtn" class="btn btn-primary btn-block">Navbat olish va bildirishnomani yoqish</button>
         </form>
       </div>
@@ -146,10 +149,10 @@
     <div class="container">
       <div class="card">
         <h2 class="section-title">Bemor kabineti</h2>
-        <p class="section-sub">Telefon raqamingizni kiriting: navbatingiz, elektron retseptlaringiz va hamshira bajargan muolajalarni ko‘rasiz.</p>
+        <p class="section-sub">Shu qurilmadan olgan navbatingiz, elektron retseptlaringiz va hamshira bajargan muolajalarni ko‘rasiz.</p>
         <form id="cabSearchForm" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
-          <input type="tel" id="cabPhoneInput" placeholder="+998 90 123 45 67" style="flex:1;min-width:220px;" required />
-          <button type="submit" class="btn btn-teal">Tekshirish</button>
+          <input type="hidden" id="cabPhoneInput" value="+998000000000" />
+          <button type="submit" class="btn btn-teal">Yozuvlarimni ko‘rsatish</button>
         </form>
         <div id="cabResults" class="hidden">
           <div class="tabs">
@@ -188,41 +191,59 @@
 
   <footer class="footer">
     <div class="container footer-inner">
-      <div>© 2026 <strong>Marg'ilon Tibbiy Diagnostika</strong> • v7.2</div>
-
+      <div>© 2026 <strong>Marg'ilon Tibbiy Diagnostika</strong> • v9</div>
       <div>Mustaqillik ko‘chasi, 406, Marg‘ilon • +998 95 401 13 03</div>
     </div>
   </footer>
 
   <script type="module">
+    import { subscribePush, notify, newAppt } from "./mtd-secure.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
-      getFirestore, collection, addDoc, onSnapshot, query, where, serverTimestamp
+      getFirestore, collection, onSnapshot, query, where, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
     import {
       firebaseConfig, CLINIC_INFO, COLLECTIONS, LOGO_SVG,
-      esc, cleanPhone, fmtTime, fmtDateTime, todayISO,
-      playAlertSound, sendBrowserNotification, showToast
+      esc, cleanPhone, fmtDateTime, todayISO,
+      playAlertSound, showToast
     } from "./firebase-config.js";
 
     document.getElementById("logoMount").innerHTML = LOGO_SVG;
     document.getElementById("mapsLink").href = CLINIC_INFO.mapsUrl;
 
     const app = initializeApp(firebaseConfig);
+    // App Check: reCAPTCHA v3 sayt kalitini shu yerga yozing
+    const SITE_KEY = "6Ld1DlQuAAAAAAEgihhxQUCPrqRAxP84Xhws2WWX";
+    if (SITE_KEY) {
+      const ac = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js");
+      ac.initializeAppCheck(app, { provider: new ac.ReCaptchaEnterpriseProvider(SITE_KEY), isTokenAutoRefreshEnabled: true });
+    }
+    const auth = getAuth(app);
+    await auth.authStateReady();
+    const uid = auth.currentUser ? auth.currentUser.uid : (await signInAnonymously(auth)).user.uid;
     const db = getFirestore(app);
 
     const DAY_MS = 24 * 60 * 60 * 1000;
     let doctorsList = [];
     let todayAppts = [];
+    let trackedPhone = "me";
+    let lastAheadKey = "";
+
     function formatRemaining(ms) {
       const h = Math.floor(ms / 3600000);
       const m = Math.floor((ms % 3600000) / 60000);
       return h > 0 ? `${h} soat ${m} daq.` : `${Math.max(1, m)} daq.`;
     }
-    let trackedPhone = cleanPhone(localStorage.getItem("mtd_patient_phone") || "");
-    let lastAheadKey = "";
 
     const enableNotifBtn = document.getElementById("enableNotifBtn");
+    if (/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone) {
+      document.getElementById("queueAlertSub").insertAdjacentHTML(
+        "afterend",
+        '<div style="font-size:12px;margin-top:4px;">iPhone: Ulashish → Bosh ekranga qo‘shish, so‘ng ilovadan kirib bildirishnomani yoqing.</div>'
+      );
+    }
+
     enableNotifBtn.addEventListener("click", async () => {
       if (!("Notification" in window)) {
         showToast("Brauzeringiz bildirishnomalarni qo‘llab-quvvatlamaydi.", "warn");
@@ -230,6 +251,7 @@
       }
       const perm = await Notification.requestPermission();
       if (perm === "granted") {
+        subscribePush(app).catch(console.error);
         enableNotifBtn.textContent = "🔔 Bildirishnoma yoqildi";
         showToast("Navbat o‘zgarganda bildirishnoma olasiz!", "ok");
       } else {
@@ -241,7 +263,7 @@
       const now = Date.now();
       return todayAppts
         .filter((a) => a.doctorId === doctorId && (a.status === "waiting" || a.status === "calling") && (now - (a.createdAtMs || 0)) < DAY_MS)
-        .sort((a, b) => (a.queueNumber || 0) - (b.queueNumber || 0));
+        .sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
     }
 
     function renderDoctors() {
@@ -285,7 +307,6 @@
         btn.addEventListener("click", () => {
           document.getElementById("bookDoctor").value = btn.dataset.id;
           document.getElementById("booking").scrollIntoView({ behavior: "smooth" });
-
         });
       });
     }
@@ -299,12 +320,12 @@
 
       const now = Date.now();
       const mine = todayAppts
-        .filter((a) => a.phoneKey === trackedPhone && (a.status === "waiting" || a.status === "calling") && (now - (a.createdAtMs || 0)) < DAY_MS)
+        .filter((a) => a.ownerUid === uid && (a.status === "waiting" || a.status === "calling") && (now - (a.createdAtMs || 0)) < DAY_MS)
         .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0))[0];
 
       if (!mine) {
         const recentDone = todayAppts
-          .filter((a) => a.phoneKey === trackedPhone && a.status === "done" && (now - (a.doneAtMs || a.createdAtMs || 0)) < DAY_MS)
+          .filter((a) => a.ownerUid === uid && a.status === "done" && (now - (a.doneAtMs || a.createdAtMs || 0)) < DAY_MS)
           .sort((a, b) => (b.doneAtMs || b.createdAtMs || 0) - (a.doneAtMs || a.createdAtMs || 0))[0];
         if (!recentDone) {
           sec.classList.add("hidden");
@@ -334,7 +355,9 @@
       const myIdx = docQueue.findIndex((a) => a.id === mine.id);
       const ahead = myIdx > 0 ? myIdx : 0;
       const totalInQueue = docQueue.length;
-      const etaMin = ahead * 12;
+      const times = todayAppts.filter((a) => a.doctorId === mine.doctorId && a.doneAtMs).map((a) => a.doneAtMs).sort((a, b) => a - b);
+      const gaps = times.slice(1).map((t, i) => (t - times[i]) / 60000).filter((g) => g >= 3 && g <= 45);
+      const etaMin = Math.round(ahead * (gaps.length >= 3 ? gaps.reduce((a, b) => a + b, 0) / gaps.length : 12));
 
       const banner = document.getElementById("queueAlertBanner");
       const titleEl = document.getElementById("queueAlertTitle");
@@ -351,28 +374,28 @@
         : `Taxminiy kutish: ~${etaMin} daq.`;
       document.getElementById("qtUpdated").textContent = `Yangilandi: ${new Date().toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit" })}`;
 
-      let notifKey = `${mine.id}:${mine.status}:${ahead}`;
-      const prevAhead = window._mtdLastAhead;
+      const notifKey = `${mine.id}:${mine.status}:${ahead}`;
+      const prevAhead = lastAheadKey.startsWith(mine.id + ":") ? window._mtdLastAhead : undefined;
       const movedForward = (typeof prevAhead === "number" && ahead < prevAhead);
 
       if (mine.status === "calling") {
         banner.className = "alert-banner alert-ok";
-        titleEl.textContent = "🎉 Sizning navbatingiz keldi!";
+        titleEl.textContent = "🔔 Sizning navbatingiz keldi!";
         subEl.textContent = `${mine.doctorName || "Shifokor"} (${mine.room || "kabinet"}) sizni kutmoqda. Jami faol navbat: ${totalInQueue} ta.`;
         statusEl.innerHTML = '<span class="pill pill-ok">Chaqirilmoqda!</span>';
         if (lastAheadKey && lastAheadKey !== notifKey) {
           playAlertSound();
-          sendBrowserNotification("Navbatingiz keldi!", `${mine.doctorName} sizni kutmoqda (${mine.room || "kabinet"}). Jami navbat: ${totalInQueue} ta.`);
-          showToast("🎉 Sizning navbatingiz keldi! Xonaga kiring.", "ok");
+          notify("Navbatingiz keldi!", `${mine.doctorName} sizni kutmoqda (${mine.room || "kabinet"}). Jami navbat: ${totalInQueue} ta.`);
+          showToast("🔔 Sizning navbatingiz keldi! Xonaga kiring.", "ok");
         }
       } else if (ahead === 0) {
         banner.className = "alert-banner alert-info";
-        titleEl.textContent = movedForward ? "🔔 Navbatingiz oldinga siljidi — siz birinchisiz!" : "⏳ Siz birinchisiz — tayyor turing";
+        titleEl.textContent = movedForward ? "🔔 Navbatingiz oldinga siljidi — siz birinchisiz!" : "🔔 Siz birinchisiz — tayyor turing";
         subEl.textContent = `Sizdan oldin hech kim qolmadi • Jami faol navbat: ${totalInQueue} ta (№ ${mine.queueNumber}).`;
         statusEl.innerHTML = '<span class="pill pill-warn">Navbat sizda</span>';
         if (lastAheadKey && lastAheadKey !== notifKey) {
           playAlertSound();
-          sendBrowserNotification("Navbatingiz oldinga siljidi!", `Siz birinchisiz (№${mine.queueNumber}). Jami faol navbat: ${totalInQueue} ta.`);
+          notify("Navbatingiz oldinga siljidi!", `Siz birinchisiz (№${mine.queueNumber}). Jami faol navbat: ${totalInQueue} ta.`);
           showToast(`Navbatingiz oldinga siljidi — siz birinchisiz! (Jami: ${totalInQueue} ta)`, "warn");
         }
       } else {
@@ -381,14 +404,13 @@
           ? `🔔 Navbatingiz oldinga siljidi! Oldingizda ${ahead} ta navbat qoldi`
           : `🔔 Sizdan oldin ${ahead} ta navbat qoldi (jami: ${totalInQueue} ta)`;
         subEl.textContent = `Navbat № ${mine.queueNumber} • Shifokorda jami faol navbat: ${totalInQueue} ta. Har gal siljiganda bildirishnoma olasiz.`;
-
         statusEl.innerHTML = '<span class="pill pill-info">Kutilmoqda</span>';
         if (lastAheadKey && lastAheadKey !== notifKey) {
           playAlertSound();
           const notifBody = movedForward
             ? `Navbatingiz oldinga siljidi! Oldingizda ${ahead} kishi qoldi (jami: ${totalInQueue} ta).`
             : `Oldingizda ${ahead} kishi qoldi • Jami navbat: ${totalInQueue} ta.`;
-          sendBrowserNotification("Navbatingiz oldinga siljidi!", notifBody);
+          notify("Navbatingiz oldinga siljidi!", notifBody);
           showToast(notifBody, "info");
         }
       }
@@ -401,16 +423,28 @@
       renderDoctors();
     });
 
-    onSnapshot(collection(db, COLLECTIONS.appointments), (snap) => {
+    let pub = [];
+    let mine = [];
+    const listen = (q, set) => onSnapshot(q, (s) => {
+      set(s.docs.map((d) => ({ id: d.id, ...d.data() })));
+      refresh();
+    });
+
+    function refresh() {
       const now = Date.now();
-      todayAppts = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      const map = new Map(pub.map((a) => [a.id, a]));
+      mine.forEach((a) => map.set(a.id, a));
+      todayAppts = [...map.values()]
         .filter((a) => (now - (a.doneAtMs || a.createdAtMs || 0)) < DAY_MS);
       renderDoctors();
       updateLiveQueueTracker();
       if (trackedPhone && !document.getElementById("cabResults").classList.contains("hidden")) {
-        renderCabinetQueue(trackedPhone);
+        renderCabinetQueue();
       }
-    });
+    }
+
+    listen(query(collection(db, "mtd_queue"), where("createdAtMs", ">", Date.now() - 2 * 86400000)), (x) => { pub = x; });
+    listen(query(collection(db, COLLECTIONS.appointments), where("ownerUid", "==", uid)), (x) => { mine = x; });
 
     document.getElementById("bookingForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -427,29 +461,29 @@
       }
 
       const now = Date.now();
-      const myActive = todayAppts.find((a) => a.phoneKey === phoneKey && (a.status === "waiting" || a.status === "calling") && (now - (a.createdAtMs || 0)) < DAY_MS);
+      const myActive = todayAppts.find((a) => a.ownerUid === uid && a.patientName === name && (a.status === "waiting" || a.status === "calling") && (now - (a.createdAtMs || 0)) < DAY_MS);
       if (myActive) {
         showToast(`Sizda faol navbat bor (№ ${myActive.queueNumber}). Ko‘rik tugashini kuting.`, "warn");
         return;
       }
-      const myRecentDone = todayAppts.find((a) => a.phoneKey === phoneKey && a.status === "done" && (now - (a.doneAtMs || a.createdAtMs || 0)) < DAY_MS);
+      const myRecentDone = todayAppts.find((a) => a.ownerUid === uid && a.patientName === name && a.status === "done" && (now - (a.doneAtMs || a.createdAtMs || 0)) < DAY_MS);
       if (myRecentDone) {
         const rem = DAY_MS - (now - (myRecentDone.doneAtMs || myRecentDone.createdAtMs || 0));
         showToast(`Oxirgi ko‘rik yakunlangan. Yangi navbat ${formatRemaining(rem)} dan keyin ochiladi.`, "info");
+        return;
+      }
+      if (todayAppts.filter((a) => a.ownerUid === uid && a.status !== "done").length >= 4) {
+        showToast("Bitta qurilmadan ko‘pi bilan 4 ta faol navbat olish mumkin.", "warn");
         return;
       }
 
       const btn = document.getElementById("bookSubmitBtn");
       btn.disabled = true;
       try {
-        const docDayAppts = todayAppts.filter((a) => a.doctorId === docId);
-        const maxNum = docDayAppts.reduce((m, a) => Math.max(m, Number(a.queueNumber || 0)), 0);
-        const queueNumber = maxNum + 1;
         const ahead = getActiveQueueForDoctor(docId).length;
-
-        await addDoc(collection(db, COLLECTIONS.appointments), {
+        const queueNumber = await newAppt(db, {
+          ownerUid: uid,
           date: todayISO(),
-          queueNumber,
           doctorId: doctor.id,
           doctorName: doctor.name,
           room: doctor.room || "Klinika",
@@ -471,13 +505,13 @@
         if ("Notification" in window && Notification.permission === "default") {
           Notification.requestPermission().catch(() => {});
         }
+        subscribePush(app).catch(console.error);
         playAlertSound();
         showToast(`✅ Navbat № ${queueNumber} olindi! Oldingizda ${ahead} kishi bor.`, "ok");
         document.getElementById("liveQueueSection").scrollIntoView({ behavior: "smooth" });
       } catch (err) {
         console.error(err);
         showToast("Saqlashda xatolik yuz berdi. Firebase sozlamalarini tekshiring.", "danger");
-
       } finally {
         btn.disabled = false;
       }
@@ -497,9 +531,9 @@
     let unsubRx = null;
     let unsubNurse = null;
 
-    function renderCabinetQueue(phoneKey) {
+    function renderCabinetQueue() {
       const box = document.getElementById("tabQueue");
-      const rows = todayAppts.filter((a) => a.phoneKey === phoneKey).sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+      const rows = todayAppts.filter((a) => a.ownerUid === uid).sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
       if (!rows.length) {
         box.innerHTML = '<div class="card-soft">Bugungi kun uchun navbat topilmadi.</div>';
         return;
@@ -524,19 +558,12 @@
 
     document.getElementById("cabSearchForm").addEventListener("submit", (e) => {
       e.preventDefault();
-      const phoneKey = cleanPhone(document.getElementById("cabPhoneInput").value);
-      if (phoneKey.length < 9) {
-        showToast("To‘g‘ri telefon raqamini kiriting.", "warn");
-        return;
-      }
-      trackedPhone = phoneKey;
-      localStorage.setItem("mtd_patient_phone", phoneKey);
       document.getElementById("cabResults").classList.remove("hidden");
-      renderCabinetQueue(phoneKey);
+      renderCabinetQueue();
       updateLiveQueueTracker();
 
       if (unsubRx) unsubRx();
-      unsubRx = onSnapshot(query(collection(db, COLLECTIONS.prescriptions), where("phoneKey", "==", phoneKey)), (snap) => {
+      unsubRx = onSnapshot(query(collection(db, COLLECTIONS.prescriptions), where("ownerUid", "==", uid)), (snap) => {
         const box = document.getElementById("tabRx");
         const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
         if (!list.length) {
@@ -558,7 +585,7 @@
       });
 
       if (unsubNurse) unsubNurse();
-      unsubNurse = onSnapshot(query(collection(db, COLLECTIONS.nurseTasks), where("phoneKey", "==", phoneKey)), (snap) => {
+      unsubNurse = onSnapshot(query(collection(db, COLLECTIONS.nurseTasks), where("ownerUid", "==", uid)), (snap) => {
         const box = document.getElementById("tabNurse");
         const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.scheduledAtMs || 0) - (a.scheduledAtMs || 0));
         if (!list.length) {
@@ -573,15 +600,10 @@
             </div>
             <div style="font-size:13px;color:var(--muted);">Vaqti: ${esc(t.scheduledTime || fmtDateTime(t.scheduledAtMs))} • Doza: ${esc(t.dose || "-")}</div>
             ${t.status === "done" ? `<div style="margin-top:6px;font-size:13px;color:var(--ok);"><strong>Holat:</strong> ${esc(t.condition || "-")} | AD: ${esc(t.bp || "-")} | T°: ${esc(t.temp || "-")} (${esc(t.nurseName || "Hamshira")})</div>` : ""}
-
           </div>
         `).join("");
       });
     });
-
-    if (trackedPhone) {
-      document.getElementById("cabPhoneInput").value = `+998${trackedPhone}`;
-    }
   </script>
   <script>
     if ("serviceWorker" in navigator) {
@@ -614,4 +636,3 @@
   </script>
 </body>
 </html>
-
