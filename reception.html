@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Qabulxona — Marg'ilon Tibbiy Diagnostika v7.0</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="/" class="brand">
+        <span id="logoMount"></span>
+        <span class="brand-text">
+          <strong>Marg'ilon Tibbiy Diagnostika</strong>
+          <span>Qabulxona (Registratura) paneli</span>
+        </span>
+      </a>
+      <span class="badge-247">● 24/7 Jonli navbat</span>
+    </div>
+  </header>
+
+  <main class="container section">
+    <div class="grid-2" style="margin-bottom:20px;">
+      <div class="card">
+        <h3 style="color:var(--navy);margin-bottom:10px;">Kelgan bemorni navbatga qo‘shish</h3>
+        <form id="walkInForm">
+          <div class="form-group"><label>Shifokor</label><select id="wDoc" required></select></div>
+          <div class="form-grid">
+            <div class="form-group"><label>Bemor ismi</label><input id="wName" placeholder="Bemor F.I.Sh." required /></div>
+            <div class="form-group"><label>Telefon</label><input id="wPhone" type="tel" placeholder="+998 90 123 45 67" required /></div>
+          </div>
+          <div class="form-group"><label>Izoh</label><input id="wNote" placeholder="Qabul sababi (ixtiyoriy)" /></div>
+          <button type="submit" class="btn btn-primary btn-block">Navbat raqami berish</button>
+        </form>
+      </div>
+      <div class="card-soft">
+        <h3 style="color:var(--navy);margin-bottom:8px;">Bugungi qisqa holat</h3>
+        <div class="grid-2" style="margin-top:10px;">
+          <div class="kpi"><small>Jami navbat</small><strong id="kpiTotal">0</strong></div>
+          <div class="kpi kpi-warn"><small>Kutilmoqda</small><strong id="kpiWait">0</strong></div>
+          <div class="kpi kpi-ok"><small>Yakunlangan</small><strong id="kpiDone">0</strong></div>
+          <div class="kpi"><small>Shifokorlar</small><strong id="kpiDocs">0</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card table-wrap">
+      <h3 style="color:var(--navy);margin-bottom:10px;">Bugungi barcha navbatlar</h3>
+      <table>
+        <thead><tr><th>№</th><th>Bemor</th><th>Shifokor</th><th>Telefon</th><th>Holat</th><th>Amal</th></tr></thead>
+        <tbody id="allQueueBody"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, addDoc, updateDoc, doc, query, where, onSnapshot, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { firebaseConfig, COLLECTIONS, LOGO_SVG, esc, cleanPhone, todayISO, showToast } from "./firebase-config.js";
+
+    document.getElementById("logoMount").innerHTML = LOGO_SVG;
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    let doctorsList = [];
+    let todayAppts = [];
+
+    onSnapshot(collection(db, COLLECTIONS.doctors), (snap) => {
+      doctorsList = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => d.active !== false);
+      document.getElementById("kpiDocs").textContent = doctorsList.length;
+      document.getElementById("wDoc").innerHTML = '<option value="">— Shifokorni tanlang —</option>' +
+        doctorsList.map((d) => `<option value="${esc(d.id)}">${esc(d.name)} — ${esc(d.position || "")}</option>`).join("");
+    });
+
+    onSnapshot(query(collection(db, COLLECTIONS.appointments), where("date", "==", todayISO())), (snap) => {
+      todayAppts = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+      document.getElementById("kpiTotal").textContent = todayAppts.length;
+      document.getElementById("kpiWait").textContent = todayAppts.filter((a) => a.status === "waiting").length;
+      document.getElementById("kpiDone").textContent = todayAppts.filter((a) => a.status === "done").length;
+
+      document.getElementById("allQueueBody").innerHTML = todayAppts.map((a) => `
+        <tr class="${a.status === "done" ? "row-done" : ""}">
+          <td><strong>№ ${a.queueNumber || "-"}</strong></td>
+          <td><strong>${esc(a.patientName)}</strong></td>
+          <td>${esc(a.doctorName)}</td>
+          <td>${esc(a.phone)}</td>
+          <td><span class="pill ${a.status === "done" ? "pill-ok" : (a.status === "calling" ? "pill-warn" : "pill-info")}">${a.status === "done" ? "Yakunlandi" : (a.status === "calling" ? "Chaqirilmoqda" : "Kutilmoqda")}</span></td>
+          <td style="white-space:nowrap;">
+            ${a.status === "waiting" ? `<button class="btn btn-sm btn-warn call-btn" data-id="${a.id}">Chaqirish</button>` : ""}
+            ${a.status !== "done" ? `<button class="btn btn-sm btn-ok done-btn" data-id="${a.id}">Tugatish</button>` : ""}
+          </td>
+        </tr>
+      `).join("") || '<tr><td colspan="6">Bugun navbatlar yo‘q.</td></tr>';
+
+      document.querySelectorAll(".call-btn").forEach((b) => {
+        b.onclick = () => updateDoc(doc(db, COLLECTIONS.appointments, b.dataset.id), { status: "calling" });
+      });
+      document.querySelectorAll(".done-btn").forEach((b) => {
+        b.onclick = () => updateDoc(doc(db, COLLECTIONS.appointments, b.dataset.id), { status: "done" });
+      });
+    });
+
+    document.getElementById("walkInForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const docId = document.getElementById("wDoc").value;
+      const doctor = doctorsList.find((d) => d.id === docId);
+      if (!doctor) return;
+      const maxNum = todayAppts.filter((a) => a.doctorId === docId).reduce((m, a) => Math.max(m, Number(a.queueNumber || 0)), 0);
+      const phone = document.getElementById("wPhone").value.trim();
+      await addDoc(collection(db, COLLECTIONS.appointments), {
+        date: todayISO(),
+        queueNumber: maxNum + 1,
+        doctorId: doctor.id,
+        doctorName: doctor.name,
+        room: doctor.room || "Klinika",
+        patientName: document.getElementById("wName").value.trim(),
+        phone,
+        phoneKey: cleanPhone(phone),
+        note: document.getElementById("wNote").value.trim(),
+        status: "waiting",
+        source: "reception",
+        createdAtMs: Date.now(),
+        createdAt: serverTimestamp()
+      });
+      e.target.reset();
+      showToast(`Navbat № ${maxNum + 1} berildi!`, "ok");
+    });
+  </script>
+</body>
+</html>
+

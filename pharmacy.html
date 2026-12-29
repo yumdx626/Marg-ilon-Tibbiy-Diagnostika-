@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dorixona paneli — Marg'ilon Tibbiy Diagnostika v7.0</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="/" class="brand">
+        <span id="logoMount"></span>
+        <span class="brand-text">
+          <strong>Marg'ilon Tibbiy Diagnostika</strong>
+          <span>Hamkor dorixonalar paneli</span>
+        </span>
+      </a>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span id="phBadge" class="badge-247 hidden"></span>
+        <button id="logoutBtn" class="btn btn-outline btn-sm hidden">Chiqish</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="loginBox" class="auth-shell">
+    <div class="card">
+      <h2 style="color:var(--navy);margin-bottom:6px;">Dorixona kirish</h2>
+      <p style="font-size:13.5px;color:var(--muted);margin-bottom:16px;">Admin panelida ro‘yxatdan o‘tkazilgan telefon raqami va PIN kodingizni kiriting.</p>
+      <form id="phLoginForm">
+        <div class="form-group"><label>Telefon raqami</label><input type="tel" id="loginPhone" placeholder="+998 93 345 67 89" required /></div>
+        <div class="form-group"><label>PIN kod</label><input type="password" id="loginPin" placeholder="••••" required /></div>
+        <button type="submit" class="btn btn-primary btn-block">Kirish</button>
+      </form>
+    </div>
+  </div>
+
+  <main id="phApp" class="container section hidden">
+    <div class="card" style="margin-bottom:16px;">
+      <form id="rxSearchForm" style="display:flex;gap:10px;flex-wrap:wrap;">
+        <input id="rxQuery" placeholder="Retsept kodi (RX-XXXX) yoki bemor telefon raqami" style="flex:1;min-width:220px;" />
+        <button type="submit" class="btn btn-teal">Qidirish</button>
+        <button type="button" id="resetSearch" class="btn btn-outline">Barchasi</button>
+      </form>
+    </div>
+
+    <div id="rxList" class="grid-2"></div>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, getDocs, query, where, onSnapshot, updateDoc, doc
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { firebaseConfig, COLLECTIONS, LOGO_SVG, esc, cleanPhone, fmtDateTime, showToast } from "./firebase-config.js";
+
+    document.getElementById("logoMount").innerHTML = LOGO_SVG;
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    let currentPh = JSON.parse(localStorage.getItem("mtd_pharmacy") || "null");
+    let allRx = [];
+    let filterText = "";
+
+    function renderRx() {
+      const box = document.getElementById("rxList");
+      let rows = [...allRx].sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+      if (filterText) {
+        const q = filterText.toUpperCase();
+        const pk = cleanPhone(filterText);
+        rows = rows.filter((r) => (r.code || "").toUpperCase().includes(q) || (pk.length >= 4 && (r.phoneKey || "").includes(pk)));
+      }
+      if (!rows.length) {
+        box.innerHTML = '<div class="card">Retseptlar topilmadi.</div>';
+        return;
+      }
+
+      box.innerHTML = rows.map((rx) => {
+        const statusPill = rx.status === "dispensed"
+          ? '<span class="pill pill-ok">Berildi ✅</span>'
+          : (rx.status === "partial" ? '<span class="pill pill-warn">Qisman berildi</span>' : '<span class="pill pill-info">Faol</span>');
+        return `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+              <strong style="color:var(--navy);font-size:16px;">${esc(rx.code)}</strong>
+              ${statusPill}
+            </div>
+            <div style="font-size:13.5px;margin-bottom:8px;">
+              <strong>Bemor:</strong> ${esc(rx.patientName)} (${esc(rx.phone || "-")})<br/>
+              <strong>Shifokor:</strong> ${esc(rx.doctorName || "-")} • ${fmtDateTime(rx.createdAtMs)}
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${(rx.items || []).map((it, idx) => `
+                <div class="card-soft" style="padding:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <div>
+                    <strong>${esc(it.name)}</strong>
+                    <div style="font-size:12px;color:var(--muted);">${esc(it.dose || "")} ${it.givenBy ? `• ${esc(it.givenBy)}` : ""}</div>
+                  </div>
+                  ${it.given
+                    ? '<span class="pill pill-ok">Berildi ✅</span>'
+                    : `<button class="btn btn-sm btn-ok give-btn" data-id="${rx.id}" data-idx="${idx}">Berildi</button>`
+                  }
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      box.querySelectorAll(".give-btn").forEach((btn) => {
+        btn.onclick = async () => {
+          const rx = allRx.find((r) => r.id === btn.dataset.id);
+          if (!rx) return;
+          const idx = Number(btn.dataset.idx);
+          const items = [...(rx.items || [])];
+          items[idx] = { ...items[idx], given: true, givenBy: currentPh.name };
+          const allGiven = items.every((i) => i.given);
+          await updateDoc(doc(db, COLLECTIONS.prescriptions, rx.id), {
+            items,
+            status: allGiven ? "dispensed" : "partial"
+          });
+          showToast("✅ Dori berildi deb belgilandi!", "ok");
+        };
+      });
+    }
+
+    function openApp() {
+      document.getElementById("loginBox").classList.add("hidden");
+      document.getElementById("phApp").classList.remove("hidden");
+      document.getElementById("logoutBtn").classList.remove("hidden");
+      const badge = document.getElementById("phBadge");
+      badge.classList.remove("hidden");
+      badge.textContent = currentPh.name;
+
+      onSnapshot(collection(db, COLLECTIONS.prescriptions), (snap) => {
+        allRx = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        renderRx();
+      });
+    }
+
+    document.getElementById("phLoginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const phoneKey = cleanPhone(document.getElementById("loginPhone").value);
+      const pin = document.getElementById("loginPin").value.trim();
+      const snap = await getDocs(query(collection(db, COLLECTIONS.pharmacies), where("phoneKey", "==", phoneKey)));
+      const found = snap.docs.map((d) => ({ id: d.id, ...d.data() })).find((p) => String(p.pin) === pin && p.active !== false);
+      if (!found) {
+        showToast("Telefon raqami, PIN noto‘g‘ri yoki dorixona bloklangan.", "danger");
+        return;
+      }
+      currentPh = found;
+      localStorage.setItem("mtd_pharmacy", JSON.stringify(found));
+      openApp();
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      localStorage.removeItem("mtd_pharmacy");
+      location.reload();
+    });
+
+    document.getElementById("rxSearchForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      filterText = document.getElementById("rxQuery").value.trim();
+      renderRx();
+    });
+
+    document.getElementById("resetSearch").addEventListener("click", () => {
+      filterText = "";
+      document.getElementById("rxQuery").value = "";
+      renderRx();
+    });
+
+    if (currentPh) openApp();
+  </script>
+</body>
+</html>
+

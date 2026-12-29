@@ -1,0 +1,10 @@
+{
+  "name": "Marg'ilon Tibbiy Diagnostika",
+  "short_name": "MTD 24/7",
+  "description": "24/7 diagnostika va davolash markazi — onlayn navbat, shifokor, hamshira va dorixona tizimi",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F4F8FB",
+  "theme_color": "#0B3B66",
+  "lang": "uz"
+}

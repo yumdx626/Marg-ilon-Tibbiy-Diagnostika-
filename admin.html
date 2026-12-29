@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin paneli — Marg'ilon Tibbiy Diagnostika v7.0</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="/" class="brand">
+        <span id="logoMount"></span>
+        <span class="brand-text">
+          <strong>Marg'ilon Tibbiy Diagnostika</strong>
+          <span>Boshqaruv (Admin) paneli</span>
+        </span>
+      </a>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="badge-247">Admin v7.0</span>
+        <button id="logoutBtn" class="btn btn-outline btn-sm hidden">Chiqish</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Firebase Auth Login -->
+  <div id="authBox" class="auth-shell">
+    <div class="card">
+      <h2 style="color:var(--navy);margin-bottom:6px;">Admin kirish</h2>
+      <p style="font-size:13.5px;color:var(--muted);margin-bottom:16px;">Firebase Authentication email va parolingiz bilan kiring.</p>
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="loginEmail">Email</label>
+          <input type="email" id="loginEmail" placeholder="admin@klinika.uz" required />
+        </div>
+        <div class="form-group">
+          <label for="loginPass">Parol</label>
+          <input type="password" id="loginPass" placeholder="••••••••" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Kirish</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Dashboard -->
+  <main id="adminApp" class="container section hidden">
+    <div class="grid-4" style="margin-bottom:20px;">
+      <div class="kpi"><small>Shifokorlar</small><strong id="kpiDocs">0</strong></div>
+      <div class="kpi kpi-ok"><small>Hamshiralar</small><strong id="kpiNurses">0</strong></div>
+      <div class="kpi kpi-warn"><small>Hamkor dorixonalar</small><strong id="kpiPharm">0</strong></div>
+      <div class="kpi kpi-danger"><small>Bugungi navbatlar</small><strong id="kpiAppts">0</strong></div>
+    </div>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab="panelDoctors">Shifokorlar</button>
+      <button type="button" class="tab-btn" data-tab="panelNurses">Hamshiralar</button>
+      <button type="button" class="tab-btn" data-tab="panelPharmacies">Dorixonalar</button>
+      <button type="button" class="tab-btn" data-tab="panelTasks">Ukol / Dori monitoringi</button>
+    </div>
+
+    <!-- Doctors -->
+    <section id="panelDoctors">
+      <div class="card" style="margin-bottom:16px;">
+        <h3 style="color:var(--navy);margin-bottom:12px;">Yangi shifokorni ro‘yxatdan o‘tkazish</h3>
+        <form id="addDoctorForm">
+          <div class="form-grid">
+            <div class="form-group"><label>Ismi va familiyasi</label><input id="docName" placeholder="Dr. Abdullayev Akmal" required /></div>
+            <div class="form-group"><label>Telefon raqami</label><input id="docPhone" type="tel" placeholder="+998 90 123 45 67" required /></div>
+            <div class="form-group"><label>Lavozimi / Mutaxassisligi</label><input id="docPos" placeholder="Nevropatolog / UTT shifokori" required /></div>
+            <div class="form-group"><label>Xona raqami</label><input id="docRoom" placeholder="104-xona" /></div>
+            <div class="form-group"><label>Ish vaqti</label><input id="docHours" placeholder="08:00 - 18:00 yoki 24/7" value="24/7" /></div>
+            <div class="form-group"><label>Kirish PIN kodi</label><input id="docPin" placeholder="Masalan: 4582" required /></div>
+          </div>
+          <button type="submit" class="btn btn-primary">Shifokorni qo‘shish</button>
+        </form>
+      </div>
+      <div class="card table-wrap">
+        <table>
+          <thead><tr><th>Ismi</th><th>Telefon</th><th>Lavozimi</th><th>Xona</th><th>PIN</th><th>Holat</th><th>Amal</th></tr></thead>
+          <tbody id="doctorsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Nurses -->
+    <section id="panelNurses" class="hidden">
+      <div class="card" style="margin-bottom:16px;">
+        <h3 style="color:var(--navy);margin-bottom:12px;">Yangi hamshirani ro‘yxatdan o‘tkazish</h3>
+        <form id="addNurseForm">
+          <div class="form-grid">
+            <div class="form-group"><label>Ismi va familiyasi</label><input id="nurseName" placeholder="Karimova Madina" required /></div>
+            <div class="form-group"><label>Telefon raqami</label><input id="nursePhone" type="tel" placeholder="+998 91 234 56 78" required /></div>
+            <div class="form-group"><label>Lavozimi / Bo‘limi</label><input id="nursePos" placeholder="Muolaja hamshirasi" required /></div>
+            <div class="form-group">
+              <label>Smena</label>
+              <select id="nurseShift">
+                <option value="Kunduzgi">Kunduzgi</option>
+                <option value="Tungi">Tungi</option>
+                <option value="24/7">24/7</option>
+              </select>
+            </div>
+            <div class="form-group"><label>Kirish PIN kodi</label><input id="nursePin" placeholder="Masalan: 7741" required /></div>
+          </div>
+          <button type="submit" class="btn btn-teal">Hamshirani qo‘shish</button>
+        </form>
+      </div>
+      <div class="card table-wrap">
+        <table>
+          <thead><tr><th>Ismi</th><th>Telefon</th><th>Lavozimi</th><th>Smena</th><th>PIN</th><th>Holat</th><th>Amal</th></tr></thead>
+          <tbody id="nursesBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Pharmacies -->
+    <section id="panelPharmacies" class="hidden">
+      <div class="card" style="margin-bottom:16px;">
+        <h3 style="color:var(--navy);margin-bottom:12px;">Yangi hamkor dorixonani ro‘yxatdan o‘tkazish</h3>
+        <form id="addPharmacyForm">
+          <div class="form-grid">
+            <div class="form-group"><label>Dorixona nomi</label><input id="phName" placeholder="Shifo Farm" required /></div>
+            <div class="form-group"><label>Mas’ul shaxs ismi</label><input id="phOwner" placeholder="Soliyev Sardor" required /></div>
+            <div class="form-group"><label>Telefon raqami</label><input id="phPhone" type="tel" placeholder="+998 93 345 67 89" required /></div>
+            <div class="form-group"><label>Lavozimi (mas’ul)</label><input id="phPos" placeholder="Farmatsevt / Rahbar" required /></div>
+            <div class="form-group"><label>Manzil</label><input id="phAddr" placeholder="Mustaqillik ko‘chasi, 408" /></div>
+            <div class="form-group"><label>Kirish PIN kodi</label><input id="phPin" placeholder="Masalan: 9012" required /></div>
+          </div>
+          <button type="submit" class="btn btn-primary">Dorixonani qo‘shish</button>
+        </form>
+      </div>
+      <div class="card table-wrap">
+        <table>
+          <thead><tr><th>Dorixona</th><th>Mas’ul ismi</th><th>Telefon</th><th>Lavozimi</th><th>PIN</th><th>Holat</th><th>Amal</th></tr></thead>
+          <tbody id="pharmaciesBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Nurse Tasks Monitoring -->
+    <section id="panelTasks" class="hidden">
+      <div class="card table-wrap">
+        <h3 style="color:var(--navy);margin-bottom:10px;">Bemorlarga berilgan ukol / dorilar va holatlar</h3>
+        <table>
+          <thead><tr><th>Bemor</th><th>Tur / Dori</th><th>Belgilangan vaqt</th><th>Holat</th><th>Hamshira kiritgan bemor holati</th></tr></thead>
+          <tbody id="tasksBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, where, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { firebaseConfig, COLLECTIONS, LOGO_SVG, esc, cleanPhone, todayISO, showToast } from "./firebase-config.js";
+
+    document.getElementById("logoMount").innerHTML = LOGO_SVG;
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let unsubs = [];
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        ["panelDoctors", "panelNurses", "panelPharmacies", "panelTasks"].forEach((id) => {
+          document.getElementById(id).classList.toggle("hidden", id !== btn.dataset.tab);
+        });
+      });
+    });
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await signInWithEmailAndPassword(auth, document.getElementById("loginEmail").value.trim(), document.getElementById("loginPass").value);
+        showToast("Admin paneliga xush kelibsiz!", "ok");
+      } catch {
+        showToast("Email yoki parol noto‘g‘ri.", "danger");
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
+
+    function startListeners() {
+      unsubs.forEach((fn) => fn());
+      unsubs = [];
+
+      unsubs.push(onSnapshot(collection(db, COLLECTIONS.doctors), (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        document.getElementById("kpiDocs").textContent = list.length;
+        document.getElementById("doctorsBody").innerHTML = list.map((d) => `
+          <tr>
+            <td><strong>${esc(d.name)}</strong></td>
+            <td>${esc(d.phone)}</td>
+            <td>${esc(d.position)}</td>
+            <td>${esc(d.room || "-")}</td>
+            <td><code>${esc(d.pin)}</code></td>
+            <td><span class="pill ${d.active === false ? "pill-danger" : "pill-ok"}">${d.active === false ? "To‘xtatilgan" : "Faol"}</span></td>
+            <td style="white-space:nowrap;">
+              <button class="btn btn-sm btn-outline toggle-btn" data-col="${COLLECTIONS.doctors}" data-id="${d.id}" data-active="${d.active !== false}">${d.active === false ? "Yoqish" : "Bloklash"}</button>
+              <button class="btn btn-sm btn-danger del-btn" data-col="${COLLECTIONS.doctors}" data-id="${d.id}">O‘chirish</button>
+            </td>
+          </tr>
+        `).join("") || '<tr><td colspan="7">Hozircha shifokor yo‘q.</td></tr>';
+        bindRowActions();
+      }));
+
+      unsubs.push(onSnapshot(collection(db, COLLECTIONS.nurses), (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        document.getElementById("kpiNurses").textContent = list.length;
+        document.getElementById("nursesBody").innerHTML = list.map((n) => `
+          <tr>
+            <td><strong>${esc(n.name)}</strong></td>
+            <td>${esc(n.phone)}</td>
+            <td>${esc(n.position)}</td>
+            <td>${esc(n.shift || "-")}</td>
+            <td><code>${esc(n.pin)}</code></td>
+            <td><span class="pill ${n.active === false ? "pill-danger" : "pill-ok"}">${n.active === false ? "To‘xtatilgan" : "Faol"}</span></td>
+            <td style="white-space:nowrap;">
+              <button class="btn btn-sm btn-outline toggle-btn" data-col="${COLLECTIONS.nurses}" data-id="${n.id}" data-active="${n.active !== false}">${n.active === false ? "Yoqish" : "Bloklash"}</button>
+              <button class="btn btn-sm btn-danger del-btn" data-col="${COLLECTIONS.nurses}" data-id="${n.id}">O‘chirish</button>
+            </td>
+          </tr>
+        `).join("") || '<tr><td colspan="7">Hozircha hamshira yo‘q.</td></tr>';
+        bindRowActions();
+      }));
+
+      unsubs.push(onSnapshot(collection(db, COLLECTIONS.pharmacies), (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        document.getElementById("kpiPharm").textContent = list.length;
+        document.getElementById("pharmaciesBody").innerHTML = list.map((p) => `
+          <tr>
+            <td><strong>${esc(p.name)}</strong><div style="font-size:12px;color:var(--muted);">${esc(p.address || "")}</div></td>
+            <td>${esc(p.ownerName || "-")}</td>
+            <td>${esc(p.phone)}</td>
+            <td>${esc(p.position || "-")}</td>
+            <td><code>${esc(p.pin)}</code></td>
+            <td><span class="pill ${p.active === false ? "pill-danger" : "pill-ok"}">${p.active === false ? "To‘xtatilgan" : "Faol"}</span></td>
+            <td style="white-space:nowrap;">
+              <button class="btn btn-sm btn-outline toggle-btn" data-col="${COLLECTIONS.pharmacies}" data-id="${p.id}" data-active="${p.active !== false}">${p.active === false ? "Yoqish" : "Bloklash"}</button>
+              <button class="btn btn-sm btn-danger del-btn" data-col="${COLLECTIONS.pharmacies}" data-id="${p.id}">O‘chirish</button>
+            </td>
+          </tr>
+        `).join("") || '<tr><td colspan="7">Hozircha dorixona yo‘q.</td></tr>';
+        bindRowActions();
+      }));
+
+      unsubs.push(onSnapshot(query(collection(db, COLLECTIONS.appointments), where("date", "==", todayISO())), (snap) => {
+        document.getElementById("kpiAppts").textContent = snap.size;
+      }));
+
+      unsubs.push(onSnapshot(collection(db, COLLECTIONS.nurseTasks), (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.scheduledAtMs || 0) - (a.scheduledAtMs || 0));
+        document.getElementById("tasksBody").innerHTML = list.map((t) => `
+          <tr class="${t.status === "done" ? "row-done" : ""}">
+            <td><strong>${esc(t.patientName)}</strong><div style="font-size:12px;color:var(--muted);">${esc(t.phone || "")}</div></td>
+            <td>${esc(t.type)}: <strong>${esc(t.medicine)}</strong> (${esc(t.dose || "-")})</td>
+            <td>${esc(t.scheduledTime || "-")}</td>
+            <td><span class="pill ${t.status === "done" ? "pill-ok" : "pill-warn"}">${t.status === "done" ? "Berildi ✅" : "Kutilmoqda"}</span></td>
+            <td>${t.status === "done" ? `${esc(t.condition || "-")} | AD: ${esc(t.bp || "-")} | T°: ${esc(t.temp || "-")} — <em>${esc(t.nurseName || "")}</em>` : "Hali bajarilmagan"}</td>
+          </tr>
+        `).join("") || '<tr><td colspan="5">Topshiriqlar yo‘q.</td></tr>';
+      }));
+    }
+
+    function bindRowActions() {
+      document.querySelectorAll(".toggle-btn").forEach((btn) => {
+        btn.onclick = async () => {
+          const isActive = btn.dataset.active === "true";
+          await updateDoc(doc(db, btn.dataset.col, btn.dataset.id), { active: !isActive });
+          showToast(isActive ? "Bloklandi" : "Faollashtirildi", "info");
+        };
+      });
+      document.querySelectorAll(".del-btn").forEach((btn) => {
+        btn.onclick = async () => {
+          if (!confirm("Rostdan o‘chirmoqchimisiz?")) return;
+          await deleteDoc(doc(db, btn.dataset.col, btn.dataset.id));
+          showToast("O‘chirildi", "warn");
+        };
+      });
+    }
+
+    document.getElementById("addDoctorForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const phone = document.getElementById("docPhone").value.trim();
+      await addDoc(collection(db, COLLECTIONS.doctors), {
+        name: document.getElementById("docName").value.trim(),
+        phone,
+        phoneKey: cleanPhone(phone),
+        position: document.getElementById("docPos").value.trim(),
+        room: document.getElementById("docRoom").value.trim(),
+        workHours: document.getElementById("docHours").value.trim() || "24/7",
+        pin: document.getElementById("docPin").value.trim(),
+        active: true,
+        createdAt: serverTimestamp()
+      });
+      e.target.reset();
+      showToast("Shifokor ro‘yxatdan o‘tkazildi!", "ok");
+    });
+
+    document.getElementById("addNurseForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const phone = document.getElementById("nursePhone").value.trim();
+      await addDoc(collection(db, COLLECTIONS.nurses), {
+        name: document.getElementById("nurseName").value.trim(),
+        phone,
+        phoneKey: cleanPhone(phone),
+        position: document.getElementById("nursePos").value.trim(),
+        shift: document.getElementById("nurseShift").value,
+        pin: document.getElementById("nursePin").value.trim(),
+        active: true,
+        createdAt: serverTimestamp()
+      });
+      e.target.reset();
+      showToast("Hamshira ro‘yxatdan o‘tkazildi!", "ok");
+    });
+
+    document.getElementById("addPharmacyForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const phone = document.getElementById("phPhone").value.trim();
+      await addDoc(collection(db, COLLECTIONS.pharmacies), {
+        name: document.getElementById("phName").value.trim(),
+        ownerName: document.getElementById("phOwner").value.trim(),
+        phone,
+        phoneKey: cleanPhone(phone),
+        position: document.getElementById("phPos").value.trim(),
+        address: document.getElementById("phAddr").value.trim(),
+        pin: document.getElementById("phPin").value.trim(),
+        active: true,
+        createdAt: serverTimestamp()
+      });
+      e.target.reset();
+      showToast("Dorixona ro‘yxatdan o‘tkazildi!", "ok");
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      document.getElementById("authBox").classList.toggle("hidden", !!user);
+      document.getElementById("adminApp").classList.toggle("hidden", !user);
+      document.getElementById("logoutBtn").classList.toggle("hidden", !user);
+      if (user) startListeners();
+      else unsubs.forEach((fn) => fn());
+    });
+  </script>
+</body>
+</html>
+

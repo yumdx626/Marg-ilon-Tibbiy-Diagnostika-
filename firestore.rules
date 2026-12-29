@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Marg'ilon Tibbiy Diagnostika v7.0 (faqat shu klinikaga tegishli kolleksiyalar)
+    match /mtd_doctors/{docId} { allow read, write: if true; }
+    match /mtd_nurses/{docId} { allow read, write: if true; }
+    match /mtd_pharmacies/{docId} { allow read, write: if true; }
+    match /mtd_appointments/{docId} { allow read, write: if true; }
+    match /mtd_prescriptions/{docId} { allow read, write: if true; }
+    match /mtd_nurse_tasks/{docId} { allow read, write: if true; }
+    match /mtd_patients/{docId} { allow read, write: if true; }
+  }
+}

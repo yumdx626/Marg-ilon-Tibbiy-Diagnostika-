@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Marg'ilon Tibbiy Diagnostika — 24/7 diagnostika va davolash markazi</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#top" class="brand">
+        <span id="logoMount"></span>
+        <span class="brand-text">
+          <strong>Marg'ilon Tibbiy Diagnostika</strong>
+          <span>24/7 diagnostika va davolash markazi</span>
+        </span>
+      </a>
+      <nav class="nav-links">
+        <a href="#booking">Navbat olish</a>
+        <a href="#doctors">Shifokorlar</a>
+        <a href="#cabinet">Kabinetim</a>
+        <a href="#contact">Manzil</a>
+      </nav>
+      <span class="badge-247">● 24/7 ochiq</span>
+    </div>
+  </header>
+
+  <section id="top" class="hero">
+    <div class="container hero-grid">
+      <div>
+        <h1>Aniq diagnostika, tez qabul va jonli navbat nazorati</h1>
+        <p>Uydan chiqmasdan shifokorga navbat oling. Oldingizda nechta bemor qolgani real vaqtda ekranda va bildirishnoma orqali ko‘rinib turadi.</p>
+        <div class="hero-actions">
+          <a href="#booking" class="btn btn-white">Onlayn navbat olish</a>
+          <a href="#cabinet" class="btn btn-teal">Navbatimni kuzatish</a>
+        </div>
+      </div>
+      <div class="hero-card">
+        <h3>Markaz ma’lumotlari</h3>
+        <div class="hero-info-row"><span>Ish vaqti:</span><strong>24 soat / 7 kun</strong></div>
+        <div class="hero-info-row"><span>Manzil:</span><strong>Mustaqillik ko‘chasi, 406</strong></div>
+        <div class="hero-info-row"><span>Mo‘ljal:</span><strong>Pedagogika kolleji yaqinida</strong></div>
+        <div class="hero-info-row"><span>Telefon:</span><strong>+998 95 401 13 03</strong></div>
+        <div class="hero-info-row"><span>Qo‘shimcha:</span><strong>+998 95 404 13 03</strong></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Live Queue Notification Banner (shown whenever patient has active booking) -->
+  <section id="liveQueueSection" class="section hidden" style="padding-bottom:0;">
+    <div class="container">
+      <div id="queueAlertBanner" class="alert-banner alert-info">
+        <div>
+          <strong id="queueAlertTitle">Navbat holati kuzatilmoqda</strong>
+          <div id="queueAlertSub" style="font-size:13.5px;"></div>
+        </div>
+        <button type="button" id="enableNotifBtn" class="btn btn-sm btn-primary">🔔 Bildirishnomani yoqish</button>
+      </div>
+      <div class="queue-tracker grid-3">
+        <div>
+          <small style="color:var(--muted);">Sizning navbat raqamingiz</small>
+          <div id="qtNumber" class="queue-num">№ -</div>
+          <div id="qtDoctor" style="font-size:13.5px;margin-top:4px;font-weight:600;"></div>
+        </div>
+        <div>
+          <small style="color:var(--muted);">Sizdan oldin qoldi</small>
+          <div id="qtAhead" class="queue-num" style="color:var(--teal-dark);">-</div>
+          <div id="qtEta" style="font-size:13.5px;margin-top:4px;color:var(--muted);"></div>
+        </div>
+        <div>
+          <small style="color:var(--muted);">Joriy holat</small>
+          <div id="qtStatus" style="margin-top:8px;"></div>
+          <div id="qtUpdated" style="font-size:12px;color:var(--muted);margin-top:6px;"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="booking" class="section">
+    <div class="container grid-2">
+      <div class="card">
+        <h2 class="section-title">Onlayn navbat olish</h2>
+        <p class="section-sub">Shifokorni tanlang va telefon raqamingizni qoldiring — tizim navbat raqamingizni darhol beradi.</p>
+        <form id="bookingForm">
+          <div class="form-group">
+            <label for="bookDoctor">Shifokorni tanlang</label>
+            <select id="bookDoctor" required>
+              <option value="">Shifokorlar yuklanmoqda...</option>
+            </select>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="bookName">Ism va familiyangiz</label>
+              <input type="text" id="bookName" placeholder="Masalan: Karimov Aziz" required />
+            </div>
+            <div class="form-group">
+              <label for="bookPhone">Telefon raqamingiz</label>
+              <input type="tel" id="bookPhone" placeholder="+998 90 123 45 67" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="bookNote">Shikoyat yoki izoh (ixtiyoriy)</label>
+            <textarea id="bookNote" placeholder="Qisqacha yozishingiz mumkin..."></textarea>
+          </div>
+          <button type="submit" id="bookSubmitBtn" class="btn btn-primary btn-block">Navbat olish va bildirishnomani yoqish</button>
+        </form>
+      </div>
+
+      <div class="card-soft">
+        <h3 style="color:var(--navy);margin-bottom:10px;">Qanday ishlaydi?</h3>
+        <div style="display:flex;flex-direction:column;gap:12px;font-size:14px;">
+          <div><strong>1. Shifokorni tanlaysiz</strong> — har bir shifokor yonida bugungi faol navbat soni ko‘rinadi.</div>
+          <div><strong>2. Jonli navbat raqami</strong> — navbat olganingizda darhol “Sizdan oldin nechta odam qoldi” bildirishnomasi chiqadi.</div>
+          <div><strong>3. Elektron retsept</strong> — shifokor yozgan retsept hamkor dorixonalarda maxsus `RX-XXXX` kodi bilan ko‘rinadi.</div>
+          <div><strong>4. Ukol va muolaja nazorati</strong> — muolaja vaqtida hamshira bajarilgan ukol/dori va bemor holatini shaxsiy kabinetingizga kiritadi.</div>
+        </div>
+        <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border);font-size:13.5px;">
+          <strong>Shoshilinch bog‘lanish:</strong><br/>
+          <a href="tel:+998954011303" style="color:var(--navy);font-weight:700;text-decoration:none;">+998 95 401 13 03</a> ·
+          <a href="tel:+998954041303" style="color:var(--navy);font-weight:700;text-decoration:none;">+998 95 404 13 03</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="doctors" class="section" style="padding-top:6px;">
+    <div class="container">
+      <h2 class="section-title">Mutaxassislarimiz</h2>
+      <p class="section-sub">Hozirgi vaqtdagi faol navbatlar soni real vaqtda yangilanadi.</p>
+      <div id="doctorsGrid" class="grid-3">
+        <div class="card">Shifokorlar ro‘yxati yuklanmoqda...</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="cabinet" class="section" style="padding-top:6px;">
+    <div class="container">
+      <div class="card">
+        <h2 class="section-title">Bemor kabineti</h2>
+        <p class="section-sub">Telefon raqamingizni kiriting: navbatingiz, elektron retseptlaringiz va hamshira bajargan muolajalarni ko‘rasiz.</p>
+        <form id="cabSearchForm" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+          <input type="tel" id="cabPhoneInput" placeholder="+998 90 123 45 67" style="flex:1;min-width:220px;" required />
+          <button type="submit" class="btn btn-teal">Tekshirish</button>
+        </form>
+        <div id="cabResults" class="hidden">
+          <div class="tabs">
+            <button type="button" class="tab-btn active" data-tab="tabQueue">Navbatim</button>
+            <button type="button" class="tab-btn" data-tab="tabRx">Elektron retseptlar</button>
+            <button type="button" class="tab-btn" data-tab="tabNurse">Ukol / Dori va holat</button>
+          </div>
+          <div id="tabQueue"></div>
+          <div id="tabRx" class="hidden"></div>
+          <div id="tabNurse" class="hidden"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="contact" class="section" style="padding-top:6px;">
+    <div class="container card">
+      <div class="grid-2" style="align-items:center;">
+        <div>
+          <h2 class="section-title">Manzil va aloqa</h2>
+          <p style="font-size:14.5px;margin-bottom:8px;"><strong>Marg'ilon Tibbiy Diagnostika</strong></p>
+          <p style="font-size:14px;color:var(--muted);margin-bottom:6px;">Farg‘ona viloyati, Marg‘ilon shahri, Mustaqillik ko‘chasi, 406</p>
+          <p style="font-size:14px;color:var(--muted);margin-bottom:12px;">Mo‘ljal: Marg‘ilon pedagogika kolleji yaqinida • 24 soat ishlaydi</p>
+          <a id="mapsLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Google Maps’da ochish</a>
+        </div>
+        <div class="card-soft">
+          <div style="font-size:13.5px;display:flex;flex-direction:column;gap:6px;">
+            <div><strong>Registratura 1:</strong> +998 95 401 13 03</div>
+            <div><strong>Registratura 2:</strong> +998 95 404 13 03</div>
+            <div><strong>Ish tartibi:</strong> 24/7 (dam olish kunisiz)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>© 2026 <strong>Marg'ilon Tibbiy Diagnostika</strong> • v7.0</div>
+      <div>Mustaqillik ko‘chasi, 406, Marg‘ilon • +998 95 401 13 03</div>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, addDoc, onSnapshot, query, where, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import {
+      firebaseConfig, CLINIC_INFO, COLLECTIONS, LOGO_SVG,
+      esc, cleanPhone, fmtTime, fmtDateTime, todayISO,
+      playAlertSound, sendBrowserNotification, showToast
+    } from "./firebase-config.js";
+
+    document.getElementById("logoMount").innerHTML = LOGO_SVG;
+    document.getElementById("mapsLink").href = CLINIC_INFO.mapsUrl;
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    let doctorsList = [];
+    let todayAppts = [];
+    let trackedPhone = cleanPhone(localStorage.getItem("mtd_patient_phone") || "");
+    let lastAheadKey = "";
+
+    const enableNotifBtn = document.getElementById("enableNotifBtn");
+    enableNotifBtn.addEventListener("click", async () => {
+      if (!("Notification" in window)) {
+        showToast("Brauzeringiz bildirishnomalarni qo‘llab-quvvatlamaydi.", "warn");
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      if (perm === "granted") {
+        enableNotifBtn.textContent = "🔔 Bildirishnoma yoqildi";
+        showToast("Navbat o‘zgarganda bildirishnoma olasiz!", "ok");
+      } else {
+        showToast("Brauzer sozlamalaridan bildirishnomaga ruxsat bering.", "warn");
+      }
+    });
+
+    function getActiveQueueForDoctor(doctorId) {
+      return todayAppts
+        .filter((a) => a.doctorId === doctorId && (a.status === "waiting" || a.status === "calling"))
+        .sort((a, b) => (a.queueNumber || 0) - (b.queueNumber || 0));
+    }
+
+    function renderDoctors() {
+      const sel = document.getElementById("bookDoctor");
+      const grid = document.getElementById("doctorsGrid");
+      const activeDocs = doctorsList.filter((d) => d.active !== false);
+
+      if (!activeDocs.length) {
+        sel.innerHTML = '<option value="">Hozircha faol shifokorlar qo‘shilmagan</option>';
+        grid.innerHTML = '<div class="card">Tez orada shifokorlar ro‘yxati joylanadi.</div>';
+        return;
+      }
+
+      const prevVal = sel.value;
+      sel.innerHTML = '<option value="">— Shifokorni tanlang —</option>' + activeDocs.map((d) => {
+        const cnt = getActiveQueueForDoctor(d.id).length;
+        return `<option value="${esc(d.id)}">${esc(d.name)} — ${esc(d.position || "Shifokor")} (navbatda: ${cnt})</option>`;
+      }).join("");
+      if (prevVal) sel.value = prevVal;
+
+      grid.innerHTML = activeDocs.map((d) => {
+        const cnt = getActiveQueueForDoctor(d.id).length;
+        return `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;">
+              <div>
+                <h3 style="color:var(--navy);font-size:16px;">${esc(d.name)}</h3>
+                <div style="font-size:13px;color:var(--muted);">${esc(d.position || "Mutaxassis")}</div>
+              </div>
+              <span class="pill ${cnt === 0 ? "pill-ok" : "pill-info"}">Navbat: ${cnt}</span>
+            </div>
+            <div style="font-size:13px;color:var(--muted);margin-bottom:12px;">
+              Xona: <strong>${esc(d.room || "Klinika")}</strong> • Ish vaqti: ${esc(d.workHours || "24/7")}
+            </div>
+            <button type="button" class="btn btn-outline btn-sm btn-block pick-doc-btn" data-id="${esc(d.id)}">Navbat olish</button>
+          </div>
+        `;
+      }).join("");
+
+      grid.querySelectorAll(".pick-doc-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.getElementById("bookDoctor").value = btn.dataset.id;
+          document.getElementById("booking").scrollIntoView({ behavior: "smooth" });
+        });
+      });
+    }
+
+    function updateLiveQueueTracker() {
+      const sec = document.getElementById("liveQueueSection");
+      if (!trackedPhone) {
+        sec.classList.add("hidden");
+        return;
+      }
+
+      const mine = todayAppts
+        .filter((a) => a.phoneKey === trackedPhone && (a.status === "waiting" || a.status === "calling"))
+        .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0))[0];
+
+      if (!mine) {
+        sec.classList.add("hidden");
+        return;
+      }
+
+      sec.classList.remove("hidden");
+      const docQueue = getActiveQueueForDoctor(mine.doctorId);
+      const myIdx = docQueue.findIndex((a) => a.id === mine.id);
+      const ahead = myIdx > 0 ? myIdx : 0;
+      const etaMin = ahead * 12;
+
+      const banner = document.getElementById("queueAlertBanner");
+      const titleEl = document.getElementById("queueAlertTitle");
+      const subEl = document.getElementById("queueAlertSub");
+      const statusEl = document.getElementById("qtStatus");
+
+      document.getElementById("qtNumber").textContent = `№ ${mine.queueNumber || "-"}`;
+      document.getElementById("qtDoctor").textContent = `${mine.doctorName || "Shifokor"} (${mine.room || "Klinika"})`;
+      document.getElementById("qtAhead").textContent = mine.status === "calling" ? "0" : `${ahead} kishi`;
+      document.getElementById("qtEta").textContent = mine.status === "calling"
+        ? "Hozir kirishingiz mumkin!"
+        : `Taxminiy kutish: ~${etaMin} daq.`;
+      document.getElementById("qtUpdated").textContent = `Yangilandi: ${new Date().toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit" })}`;
+
+      let notifKey = `${mine.id}:${mine.status}:${ahead}`;
+      if (mine.status === "calling") {
+        banner.className = "alert-banner alert-ok";
+        titleEl.textContent = "🎉 Sizning navbatingiz keldi!";
+        subEl.textContent = `${mine.doctorName || "Shifokor"} (${mine.room || "kabinet"}) sizni kutmoqda. Iltimos, kiring.`;
+        statusEl.innerHTML = '<span class="pill pill-ok">Chaqirilmoqda!</span>';
+        if (lastAheadKey && lastAheadKey !== notifKey) {
+          playAlertSound();
+          sendBrowserNotification("Navbatingiz keldi!", `${mine.doctorName} sizni kutmoqda (${mine.room || "kabinet"}).`);
+          showToast("🎉 Sizning navbatingiz keldi! Xonaga kiring.", "ok");
+        }
+      } else if (ahead === 0) {
+        banner.className = "alert-banner alert-info";
+        titleEl.textContent = "⏳ Siz birinchisiz — tayyor turing";
+        subEl.textContent = `Sizdan oldin hech kim qolmadi. Shifokor tez orada chaqiradi.`;
+        statusEl.innerHTML = '<span class="pill pill-warn">Navbat sizda</span>';
+        if (lastAheadKey && lastAheadKey !== notifKey) {
+          playAlertSound();
+          sendBrowserNotification("Siz birinchisiz!", `Navbat №${mine.queueNumber}: tayyor turing.`);
+          showToast("Sizdan oldin hech kim qolmadi — tayyor turing!", "warn");
+        }
+      } else {
+        banner.className = "alert-banner alert-info";
+        titleEl.textContent = `🔔 Sizdan oldin ${ahead} ta navbat qoldi`;
+        subEl.textContent = `Navbat № ${mine.queueNumber}. Oldingizdagi bemorlar tugaganda avtomatik bildirishnoma olasiz.`;
+        statusEl.innerHTML = '<span class="pill pill-info">Kutilmoqda</span>';
+        if (lastAheadKey && lastAheadKey !== notifKey) {
+          sendBrowserNotification("Navbat siljidi", `Sizdan oldin yana ${ahead} ta bemor qoldi.`);
+          showToast(`Navbat yangilandi: oldingizda ${ahead} kishi qoldi.`, "info");
+        }
+      }
+      lastAheadKey = notifKey;
+    }
+
+    onSnapshot(collection(db, COLLECTIONS.doctors), (snap) => {
+      doctorsList = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      renderDoctors();
+    });
+
+    onSnapshot(query(collection(db, COLLECTIONS.appointments), where("date", "==", todayISO())), (snap) => {
+      todayAppts = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      renderDoctors();
+      updateLiveQueueTracker();
+      if (trackedPhone && !document.getElementById("cabResults").classList.contains("hidden")) {
+        renderCabinetQueue(trackedPhone);
+      }
+    });
+
+    document.getElementById("bookingForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const docId = document.getElementById("bookDoctor").value;
+      const name = document.getElementById("bookName").value.trim();
+      const phone = document.getElementById("bookPhone").value.trim();
+      const note = document.getElementById("bookNote").value.trim();
+      const phoneKey = cleanPhone(phone);
+      const doctor = doctorsList.find((d) => d.id === docId);
+
+      if (!doctor || phoneKey.length < 9) {
+        showToast("Shifokor va to‘g‘ri telefon raqamini kiriting.", "warn");
+        return;
+      }
+
+      const btn = document.getElementById("bookSubmitBtn");
+      btn.disabled = true;
+      try {
+        const docDayAppts = todayAppts.filter((a) => a.doctorId === docId);
+        const maxNum = docDayAppts.reduce((m, a) => Math.max(m, Number(a.queueNumber || 0)), 0);
+        const queueNumber = maxNum + 1;
+        const ahead = getActiveQueueForDoctor(docId).length;
+
+        await addDoc(collection(db, COLLECTIONS.appointments), {
+          date: todayISO(),
+          queueNumber,
+          doctorId: doctor.id,
+          doctorName: doctor.name,
+          room: doctor.room || "Klinika",
+          patientName: name,
+          phone,
+          phoneKey,
+          note,
+          status: "waiting",
+          source: "online",
+          createdAtMs: Date.now(),
+          createdAt: serverTimestamp()
+        });
+
+        trackedPhone = phoneKey;
+        localStorage.setItem("mtd_patient_phone", phoneKey);
+        document.getElementById("cabPhoneInput").value = phone;
+        e.target.reset();
+
+        if ("Notification" in window && Notification.permission === "default") {
+          Notification.requestPermission().catch(() => {});
+        }
+        playAlertSound();
+        showToast(`✅ Navbat № ${queueNumber} olindi! Oldingizda ${ahead} kishi bor.`, "ok");
+        document.getElementById("liveQueueSection").scrollIntoView({ behavior: "smooth" });
+      } catch (err) {
+        console.error(err);
+        showToast("Saqlashda xatolik yuz berdi. Firebase sozlamalarini tekshiring.", "danger");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Cabinet Tabs
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        ["tabQueue", "tabRx", "tabNurse"].forEach((id) => {
+          document.getElementById(id).classList.toggle("hidden", id !== btn.dataset.tab);
+        });
+      });
+    });
+
+    let unsubRx = null;
+    let unsubNurse = null;
+
+    function renderCabinetQueue(phoneKey) {
+      const box = document.getElementById("tabQueue");
+      const rows = todayAppts.filter((a) => a.phoneKey === phoneKey).sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+      if (!rows.length) {
+        box.innerHTML = '<div class="card-soft">Bugungi kun uchun navbat topilmadi.</div>';
+        return;
+      }
+      box.innerHTML = rows.map((a) => {
+        const q = getActiveQueueForDoctor(a.doctorId);
+        const idx = q.findIndex((x) => x.id === a.id);
+        const aheadText = a.status === "waiting" ? `Oldingizda: ${Math.max(0, idx)} kishi` : (a.status === "calling" ? "Sizni chaqirishmoqda!" : "Yakunlangan");
+        const pill = a.status === "done" ? "pill-ok" : (a.status === "calling" ? "pill-warn" : "pill-info");
+        return `
+          <div class="card-soft" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div>
+              <strong>Navbat № ${a.queueNumber || "-"} — ${esc(a.doctorName)}</strong>
+              <div style="font-size:13px;color:var(--muted);">${esc(a.patientName)} • ${esc(a.room || "Klinika")}</div>
+            </div>
+            <span class="pill ${pill}">${esc(aheadText)}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    document.getElementById("cabSearchForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const phoneKey = cleanPhone(document.getElementById("cabPhoneInput").value);
+      if (phoneKey.length < 9) {
+        showToast("To‘g‘ri telefon raqamini kiriting.", "warn");
+        return;
+      }
+      trackedPhone = phoneKey;
+      localStorage.setItem("mtd_patient_phone", phoneKey);
+      document.getElementById("cabResults").classList.remove("hidden");
+      renderCabinetQueue(phoneKey);
+      updateLiveQueueTracker();
+
+      if (unsubRx) unsubRx();
+      unsubRx = onSnapshot(query(collection(db, COLLECTIONS.prescriptions), where("phoneKey", "==", phoneKey)), (snap) => {
+        const box = document.getElementById("tabRx");
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+        if (!list.length) {
+          box.innerHTML = '<div class="card-soft">Elektron retseptlar topilmadi.</div>';
+          return;
+        }
+        box.innerHTML = list.map((rx) => `
+          <div class="card-soft" style="margin-bottom:10px;">
+            <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:6px;">
+              <strong>Kod: ${esc(rx.code)}</strong>
+              <span class="pill ${rx.status === "dispensed" ? "pill-ok" : "pill-info"}">${rx.status === "dispensed" ? "Berildi" : (rx.status === "partial" ? "Qisman berildi" : "Faol")}</span>
+            </div>
+            <div style="font-size:13px;color:var(--muted);margin-bottom:6px;">Shifokor: ${esc(rx.doctorName)} • ${fmtDateTime(rx.createdAtMs)}</div>
+            <ul style="padding-left:18px;font-size:13.5px;">
+              ${(rx.items || []).map((it) => `<li><strong>${esc(it.name)}</strong> — ${esc(it.dose || "")} ${it.given ? "✅" : ""}</li>`).join("")}
+            </ul>
+          </div>
+        `).join("");
+      });
+
+      if (unsubNurse) unsubNurse();
+      unsubNurse = onSnapshot(query(collection(db, COLLECTIONS.nurseTasks), where("phoneKey", "==", phoneKey)), (snap) => {
+        const box = document.getElementById("tabNurse");
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.scheduledAtMs || 0) - (a.scheduledAtMs || 0));
+        if (!list.length) {
+          box.innerHTML = '<div class="card-soft">Ukol yoki muolaja yozuvlari hali yo‘q.</div>';
+          return;
+        }
+        box.innerHTML = list.map((t) => `
+          <div class="card-soft" style="margin-bottom:10px;">
+            <div style="display:flex;justify-content:space-between;gap:8px;">
+              <strong>${esc(t.type)} — ${esc(t.medicine)}</strong>
+              <span class="pill ${t.status === "done" ? "pill-ok" : "pill-warn"}">${t.status === "done" ? "Bajarildi ✅" : "Rejalashtirilgan"}</span>
+            </div>
+            <div style="font-size:13px;color:var(--muted);">Vaqti: ${esc(t.scheduledTime || fmtDateTime(t.scheduledAtMs))} • Doza: ${esc(t.dose || "-")}</div>
+            ${t.status === "done" ? `<div style="margin-top:6px;font-size:13px;color:var(--ok);"><strong>Holat:</strong> ${esc(t.condition || "-")} | AD: ${esc(t.bp || "-")} | T°: ${esc(t.temp || "-")} (${esc(t.nurseName || "Hamshira")})</div>` : ""}
+          </div>
+        `).join("");
+      });
+    });
+
+    if (trackedPhone) {
+      document.getElementById("cabPhoneInput").value = `+998${trackedPhone}`;
+    }
+  </script>
+</body>
+</html>
+

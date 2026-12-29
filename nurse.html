@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hamshiralar paneli — Marg'ilon Tibbiy Diagnostika v7.0</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="/" class="brand">
+        <span id="logoMount"></span>
+        <span class="brand-text">
+          <strong>Marg'ilon Tibbiy Diagnostika</strong>
+          <span>Hamshiralar paneli — ukol va dori nazorati</span>
+        </span>
+      </a>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button id="notifPermBtn" class="btn btn-outline btn-sm hidden">🔔 Ovoz/Bildirishnoma</button>
+        <span id="nurseBadge" class="badge-247 hidden"></span>
+        <button id="logoutBtn" class="btn btn-outline btn-sm hidden">Chiqish</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="loginBox" class="auth-shell">
+    <div class="card">
+      <h2 style="color:var(--navy);margin-bottom:6px;">Hamshira kirish</h2>
+      <p style="font-size:13.5px;color:var(--muted);margin-bottom:16px;">Admin panelida ro‘yxatdan o‘tkazilgan telefon raqami va PIN kodingizni kiriting.</p>
+      <form id="nurseLoginForm">
+        <div class="form-group">
+          <label for="loginPhone">Telefon raqami</label>
+          <input type="tel" id="loginPhone" placeholder="+998 91 234 56 78" required />
+        </div>
+        <div class="form-group">
+          <label for="loginPin">PIN kod</label>
+          <input type="password" id="loginPin" placeholder="••••" required />
+        </div>
+        <button type="submit" class="btn btn-teal btn-block">Kirish</button>
+      </form>
+    </div>
+  </div>
+
+  <main id="nurseApp" class="container section hidden">
+    <!-- Due Alert Banner -->
+    <div id="dueBanner" class="alert-banner alert-danger hidden">
+      <div>
+        <strong id="dueBannerTitle">🔔 Vaqti kelgan ukol/dorilar mavjud!</strong>
+        <div id="dueBannerSub" style="font-size:13.5px;"></div>
+      </div>
+      <button type="button" id="showDueOnlyBtn" class="btn btn-danger btn-sm">Ko‘rish</button>
+    </div>
+
+    <div class="grid-4" style="margin-bottom:18px;">
+      <div class="kpi kpi-danger"><small>Vaqti kelganlar 🔔</small><strong id="kpiDue">0</strong></div>
+      <div class="kpi kpi-warn"><small>Rejadagi (kutilmoqda)</small><strong id="kpiPending">0</strong></div>
+      <div class="kpi kpi-ok"><small>Berilgan / Bajarilgan ✅</small><strong id="kpiDone">0</strong></div>
+      <div class="kpi"><small>Jami topshiriqlar</small><strong id="kpiAll">0</strong></div>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+      <button type="button" class="btn btn-sm btn-primary filter-btn" data-filter="all">Barchasi</button>
+      <button type="button" class="btn btn-sm btn-outline filter-btn" data-filter="due">Vaqti keldi 🔔</button>
+      <button type="button" class="btn btn-sm btn-outline filter-btn" data-filter="pending">Kutilmoqda ⏳</button>
+      <button type="button" class="btn btn-sm btn-outline filter-btn" data-filter="done">Berilgan ✅</button>
+    </div>
+
+    <div class="card table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Bemor</th>
+            <th>Ukol / Dori va doza</th>
+            <th>Shifokor</th>
+            <th>Vaqti</th>
+            <th>Holat</th>
+            <th>Bemor ahvoli / Amal</th>
+          </tr>
+        </thead>
+        <tbody id="tasksBody"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <!-- Modal: Record Medicine Given + Patient Condition -->
+  <div id="condModal" class="modal-bg hidden">
+    <div class="modal-box">
+      <h3 style="color:var(--navy);margin-bottom:4px;">Muolajani tasdiqlash va bemor holati</h3>
+      <p id="condModalInfo" style="font-size:13.5px;color:var(--muted);margin-bottom:14px;"></p>
+      <form id="condForm">
+        <div class="form-group">
+          <label for="condStatus">Bemorning hozirgi umumiy holati</label>
+          <select id="condStatus" required>
+            <option value="Yaxshi, barqaror">Yaxshi, barqaror</option>
+            <option value="O‘rtacha, kuzatuvda">O‘rtacha, kuzatuvda</option>
+            <option value="Yengil noqulaylik">Yengil noqulaylik</option>
+            <option value="Yomonlashgan — shifokor chaqirildi">Yomonlashgan — shifokor chaqirildi</option>
+          </select>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="condTemp">Tana harorati (°C)</label>
+            <input type="text" id="condTemp" placeholder="36.6" />
+          </div>
+          <div class="form-group">
+            <label for="condBp">Qon bosimi (AD)</label>
+            <input type="text" id="condBp" placeholder="120/80" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="condPulse">Yurak urishi (puls)</label>
+          <input type="text" id="condPulse" placeholder="76 zarba/daq" />
+        </div>
+        <div class="form-group">
+          <label for="condNote">Hamshira izohi</label>
+          <textarea id="condNote" placeholder="Ukol/dori berilgandan keyingi holat, shikoyatlar..."></textarea>
+        </div>
+        <div style="display:flex;gap:10px;">
+          <button type="submit" class="btn btn-ok" style="flex:1;">✅ Berildi va saqlash</button>
+          <button type="button" id="closeModalBtn" class="btn btn-outline">Bekor</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, getDocs, query, where, onSnapshot, updateDoc, doc, addDoc, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import {
+      firebaseConfig, COLLECTIONS, LOGO_SVG, esc, cleanPhone, fmtDateTime,
+      playAlertSound, sendBrowserNotification, showToast
+    } from "./firebase-config.js";
+
+    document.getElementById("logoMount").innerHTML = LOGO_SVG;
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    let currentNurse = JSON.parse(localStorage.getItem("mtd_nurse") || "null");
+    let allTasks = [];
+    let currentFilter = "all";
+    let activeTask = null;
+    let notifiedIds = new Set();
+    let timerId = null;
+
+    function isDue(task) {
+      if (task.status === "done") return false;
+      const ms = Number(task.scheduledAtMs || 0);
+      if (!ms) return false;
+      return ms <= Date.now() + 5 * 60 * 1000; // 5 daqiqa oldindan ogohlantiradi
+    }
+
+    function checkDueAlerts() {
+      const dueList = allTasks.filter(isDue);
+      const banner = document.getElementById("dueBanner");
+      if (dueList.length > 0) {
+        banner.classList.remove("hidden");
+        document.getElementById("dueBannerTitle").textContent = `🔔 ${dueList.length} ta ukol / dori berish vaqti keldi!`;
+        document.getElementById("dueBannerSub").textContent = dueList.slice(0, 3).map((t) => `${t.patientName}: ${t.medicine}`).join(" • ");
+
+        let hasNew = false;
+        dueList.forEach((t) => {
+          if (!notifiedIds.has(t.id)) {
+            notifiedIds.add(t.id);
+            hasNew = true;
+            sendBrowserNotification("Ukol / Dori vaqti keldi!", `${t.patientName} — ${t.type}: ${t.medicine} (${t.dose || ""})`);
+          }
+        });
+        if (hasNew) {
+          playAlertSound();
+          showToast(`🔔 Vaqti kelgan ${dueList.length} ta topshiriq bor!`, "danger");
+        }
+      } else {
+        banner.classList.add("hidden");
+      }
+    }
+
+    function renderTasks() {
+      const dueCount = allTasks.filter(isDue).length;
+      const pendingCount = allTasks.filter((t) => t.status !== "done").length;
+      const doneCount = allTasks.filter((t) => t.status === "done").length;
+
+      document.getElementById("kpiDue").textContent = dueCount;
+      document.getElementById("kpiPending").textContent = pendingCount;
+      document.getElementById("kpiDone").textContent = doneCount;
+      document.getElementById("kpiAll").textContent = allTasks.length;
+
+      let rows = [...allTasks];
+      if (currentFilter === "due") rows = rows.filter(isDue);
+      if (currentFilter === "pending") rows = rows.filter((t) => t.status !== "done");
+      if (currentFilter === "done") rows = rows.filter((t) => t.status === "done");
+
+      rows.sort((a, b) => {
+        if (a.status === "done" && b.status !== "done") return 1;
+        if (a.status !== "done" && b.status === "done") return -1;
+        return Number(a.scheduledAtMs || 0) - Number(b.scheduledAtMs || 0);
+      });
+
+      const body = document.getElementById("tasksBody");
+      if (!rows.length) {
+        body.innerHTML = '<tr><td colspan="6">Bu bo‘limda topshiriqlar yo‘q.</td></tr>';
+        return;
+      }
+
+      body.innerHTML = rows.map((t) => {
+        const due = isDue(t);
+        const cls = t.status === "done" ? "row-done" : (due ? "row-due" : "");
+        const badge = t.status === "done"
+          ? '<span class="pill pill-ok">Berildi ✅</span>'
+          : (due ? '<span class="pill pill-danger">Vaqti keldi 🔔</span>' : '<span class="pill pill-warn">Kutilmoqda</span>');
+
+        return `
+          <tr class="${cls}">
+            <td><strong>${esc(t.patientName)}</strong><div style="font-size:12px;color:var(--muted);">${esc(t.phone || "")}</div></td>
+            <td><strong>${esc(t.type)}</strong>: ${esc(t.medicine)}<div style="font-size:12px;color:var(--muted);">Doza: ${esc(t.dose || "-")} ${t.note ? "• " + esc(t.note) : ""}</div></td>
+            <td>${esc(t.doctorName || "-")}</td>
+            <td><strong>${esc(t.scheduledTime || fmtDateTime(t.scheduledAtMs))}</strong></td>
+            <td>${badge}</td>
+            <td>
+              ${t.status === "done"
+                ? `<div style="font-size:12.5px;"><strong>${esc(t.condition || "-")}</strong><br/>T°: ${esc(t.temp || "-")} | AD: ${esc(t.bp || "-")} | Puls: ${esc(t.pulse || "-")}<br/><em>${esc(t.nurseName || "")} • ${fmtDateTime(t.doneAtMs)}</em></div>`
+                : `<button class="btn btn-sm btn-ok mark-btn" data-id="${t.id}">Berildi / Holat kiritish</button>`
+              }
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      body.querySelectorAll(".mark-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeTask = allTasks.find((t) => t.id === btn.dataset.id);
+          if (!activeTask) return;
+          document.getElementById("condModalInfo").textContent = `${activeTask.patientName} — ${activeTask.type}: ${activeTask.medicine} (${activeTask.dose || "-"})`;
+          document.getElementById("condModal").classList.remove("hidden");
+        });
+      });
+    }
+
+    function openApp() {
+      document.getElementById("loginBox").classList.add("hidden");
+      document.getElementById("nurseApp").classList.remove("hidden");
+      document.getElementById("logoutBtn").classList.remove("hidden");
+      document.getElementById("notifPermBtn").classList.remove("hidden");
+      const badge = document.getElementById("nurseBadge");
+      badge.classList.remove("hidden");
+      badge.textContent = `${currentNurse.name} (${currentNurse.shift || "Hamshira"})`;
+
+      onSnapshot(collection(db, COLLECTIONS.nurseTasks), (snap) => {
+        allTasks = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        checkDueAlerts();
+        renderTasks();
+      });
+
+      if (timerId) clearInterval(timerId);
+      timerId = setInterval(() => {
+        checkDueAlerts();
+        renderTasks();
+      }, 30000);
+    }
+
+    document.getElementById("nurseLoginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const phoneKey = cleanPhone(document.getElementById("loginPhone").value);
+      const pin = document.getElementById("loginPin").value.trim();
+      const snap = await getDocs(query(collection(db, COLLECTIONS.nurses), where("phoneKey", "==", phoneKey)));
+      const found = snap.docs.map((d) => ({ id: d.id, ...d.data() })).find((n) => String(n.pin) === pin && n.active !== false);
+      if (!found) {
+        showToast("Telefon raqami, PIN noto‘g‘ri yoki akkaunt bloklangan.", "danger");
+        return;
+      }
+      currentNurse = found;
+      localStorage.setItem("mtd_nurse", JSON.stringify(found));
+      openApp();
+      showToast(`Xush kelibsiz, ${found.name}!`, "ok");
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      localStorage.removeItem("mtd_nurse");
+      location.reload();
+    });
+
+    document.getElementById("notifPermBtn").addEventListener("click", async () => {
+      if (!("Notification" in window)) return;
+      const perm = await Notification.requestPermission();
+      if (perm === "granted") {
+        playAlertSound();
+        showToast("Bildirishnomalar yoqildi!", "ok");
+      }
+    });
+
+    document.querySelectorAll(".filter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentFilter = btn.dataset.filter;
+        document.querySelectorAll(".filter-btn").forEach((b) => {
+          b.className = b === btn ? "btn btn-sm btn-primary filter-btn" : "btn btn-sm btn-outline filter-btn";
+        });
+        renderTasks();
+      });
+    });
+
+    document.getElementById("showDueOnlyBtn").addEventListener("click", () => {
+      document.querySelector('.filter-btn[data-filter="due"]').click();
+    });
+
+    document.getElementById("closeModalBtn").addEventListener("click", () => {
+      document.getElementById("condModal").classList.add("hidden");
+    });
+
+    document.getElementById("condForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!activeTask) return;
+      const condition = document.getElementById("condStatus").value;
+      const temp = document.getElementById("condTemp").value.trim();
+      const bp = document.getElementById("condBp").value.trim();
+      const pulse = document.getElementById("condPulse").value.trim();
+      const nurseNote = document.getElementById("condNote").value.trim();
+
+      await updateDoc(doc(db, COLLECTIONS.nurseTasks, activeTask.id), {
+        status: "done",
+        condition,
+        temp,
+        bp,
+        pulse,
+        nurseNote,
+        nurseId: currentNurse.id,
+        nurseName: currentNurse.name,
+        doneAtMs: Date.now(),
+        doneAt: serverTimestamp()
+      });
+
+      await addDoc(collection(db, COLLECTIONS.patients), {
+        phoneKey: activeTask.phoneKey || "",
+        patientName: activeTask.patientName || "",
+        event: `${activeTask.type}: ${activeTask.medicine} (${activeTask.dose || "-"})`,
+        condition,
+        temp,
+        bp,
+        pulse,
+        note: nurseNote,
+        by: currentNurse.name,
+        role: "Hamshira",
+        createdAtMs: Date.now(),
+        createdAt: serverTimestamp()
+      });
+
+      document.getElementById("condModal").classList.add("hidden");
+      e.target.reset();
+      showToast("✅ Muolaja va bemor holati saqlandi!", "ok");
+    });
+
+    if (currentNurse) openApp();
+  </script>
+</body>
+</html>
+
