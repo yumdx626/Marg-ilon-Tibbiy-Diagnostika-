@@ -93,6 +93,7 @@ body {
   gap: 14px;
   flex-wrap: wrap;
 }
+
 .nav-links a {
   text-decoration: none;
   color: var(--text);
@@ -188,6 +189,7 @@ body {
 
 /* Buttons */
 .btn {
+
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -283,6 +285,7 @@ textarea { min-height: 76px; resize: vertical; }
 .pill-info { background: #E0F2FE; color: var(--navy); }
 
 /* Alert banner (Queue & Nurse Notification) */
+
 .alert-banner {
   border-radius: 12px;
   padding: 14px 16px;
@@ -379,6 +382,7 @@ tr.row-done { background: #F8FAFC; color: var(--muted); }
   box-shadow: 0 24px 60px rgba(7, 40, 71, 0.35);
 }
 
+
 /* Toasts */
 .toast-wrap {
   position: fixed;
@@ -424,3 +428,5 @@ tr.row-done { background: #F8FAFC; color: var(--muted); }
   .nav-links { display: none; }
   .alert-banner { flex-direction: column; align-items: flex-start; }
 }
+
+ 
