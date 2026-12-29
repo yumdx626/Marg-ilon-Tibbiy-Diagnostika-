@@ -77,7 +77,7 @@
         <h3 style="color:var(--navy);margin-bottom:6px;">Klinikada qolgan bemorlar nazorati</h3>
         <p style="font-size:13px;color:var(--muted);margin-bottom:10px;">Ko‘rikdan keyin klinikada qolgan bemorlar ro‘yxati. Uyga javob berilganda <strong>Javob berildi</strong> tugmasini bosing.</p>
         <table>
-          <thead><tr><th>№</th><th>Bemor</th><th>Telefon</th><th>Shikoyat</th><th>Qolgan vaqti</th><th>Amal</th></tr></thead>
+          <thead><tr><th>№</th><th>Bemor</th><th>Telefon</th><th>Xona / Palata</th><th>Qolgan vaqti</th><th>Amal</th></tr></thead>
           <tbody id="stayedBody"></tbody>
         </table>
       </div>
@@ -238,7 +238,7 @@
             <td><strong>№ ${a.queueNumber || "-"}</strong></td>
             <td><strong>${esc(a.patientName)}</strong></td>
             <td>${esc(a.phone)}</td>
-            <td>${esc(a.note || "-")}</td>
+            <td><strong>${esc(a.wardRoom || "Ko‘rsatilmagan")}</strong><div style="font-size:12px;color:var(--muted);">${esc(a.note || "")}</div></td>
             <td>${fmtShortTime(a.doneAtMs || a.createdAtMs)}</td>
             <td style="white-space:nowrap;">
               <button class="btn btn-sm btn-ok discharge-btn" data-id="${a.id}">Javob berildi (Ketdi)</button>
@@ -256,13 +256,18 @@
         document.querySelectorAll(".finish-stay-btn, .finish-left-btn").forEach((b) => {
           b.onclick = async () => {
             const stayed = b.dataset.stay === "stayed";
+            let wardRoom = "";
+            if (stayed) {
+              wardRoom = (prompt("Bemor qaysi xona / palatada qoladi? (masalan: 204-palata)", "") || "").trim();
+            }
             await updateDoc(doc(db, COLLECTIONS.appointments, b.dataset.id), {
               status: "done",
               stayStatus: stayed ? "stayed" : "left",
               stayLabel: stayed ? "Klinikada qoldi" : "Klinikada qolmadi",
+              wardRoom: stayed ? (wardRoom || "Ko‘rsatilmagan") : "",
               doneAtMs: Date.now()
             });
-            showToast(stayed ? "Yakunlandi: bemor klinikada QOLDI. Navbat siljidi!" : "Yakunlandi: bemor QOLMADI (ketdi). Navbat siljidi!", "ok");
+            showToast(stayed ? `Yakunlandi: klinikada QOLDI (${wardRoom || "palata"}). Navbat siljidi!` : "Yakunlandi: bemor QOLMADI (ketdi). Navbat siljidi!", "ok");
           };
         });
         document.querySelectorAll(".discharge-btn").forEach((b) => {
@@ -280,12 +285,12 @@
             document.getElementById("rxPatient").value = b.dataset.name;
             document.getElementById("rxPhone").value = b.dataset.phone;
             document.getElementById("tkPatient").value = b.dataset.name;
+
             document.getElementById("tkPhone").value = b.dataset.phone;
             document.querySelector('.tab-btn[data-tab="tabNurseAssign"]').click();
           };
         });
       });
-
 
       onSnapshot(collection(db, COLLECTIONS.nurseTasks), (snap) => {
         const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
@@ -377,11 +382,11 @@
       showToast("Hamshira paneliga yuborildi — vaqti kelganda bildirishnoma boradi!", "ok");
     });
 
+
     if (currentDoc) openApp();
   </script>
   <script>
     if ("serviceWorker" in navigator) {
-
       window.addEventListener("load", () => {
         navigator.serviceWorker.register("/sw.js").catch(() => {});
       });
@@ -390,3 +395,4 @@
 </body>
 </html>
 
+ 
