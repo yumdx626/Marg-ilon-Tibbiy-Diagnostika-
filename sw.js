@@ -6,7 +6,7 @@ const STATIC_ASSETS = [
   '/style.css',
   '/manifest.json',
   '/icon-192.png',
-  '/icon-512.png',
+  '/icon-512.png',x
   '/apple-touch-icon.png'
 ];
 
