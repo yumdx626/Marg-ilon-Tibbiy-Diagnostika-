@@ -93,6 +93,7 @@
           <div class="form-group">
             <label for="bookDoctor">Shifokorni tanlang</label>
             <select id="bookDoctor" required>
+
               <option value="">Shifokorlar yuklanmoqda...</option>
             </select>
           </div>
@@ -188,6 +189,7 @@
   <footer class="footer">
     <div class="container footer-inner">
       <div>© 2026 <strong>Marg'ilon Tibbiy Diagnostika</strong> • v7.2</div>
+
       <div>Mustaqillik ko‘chasi, 406, Marg‘ilon • +998 95 401 13 03</div>
     </div>
   </footer>
@@ -283,6 +285,7 @@
         btn.addEventListener("click", () => {
           document.getElementById("bookDoctor").value = btn.dataset.id;
           document.getElementById("booking").scrollIntoView({ behavior: "smooth" });
+
         });
       });
     }
@@ -378,6 +381,7 @@
           ? `🔔 Navbatingiz oldinga siljidi! Oldingizda ${ahead} ta navbat qoldi`
           : `🔔 Sizdan oldin ${ahead} ta navbat qoldi (jami: ${totalInQueue} ta)`;
         subEl.textContent = `Navbat № ${mine.queueNumber} • Shifokorda jami faol navbat: ${totalInQueue} ta. Har gal siljiganda bildirishnoma olasiz.`;
+
         statusEl.innerHTML = '<span class="pill pill-info">Kutilmoqda</span>';
         if (lastAheadKey && lastAheadKey !== notifKey) {
           playAlertSound();
@@ -473,6 +477,7 @@
       } catch (err) {
         console.error(err);
         showToast("Saqlashda xatolik yuz berdi. Firebase sozlamalarini tekshiring.", "danger");
+
       } finally {
         btn.disabled = false;
       }
@@ -568,6 +573,7 @@
             </div>
             <div style="font-size:13px;color:var(--muted);">Vaqti: ${esc(t.scheduledTime || fmtDateTime(t.scheduledAtMs))} • Doza: ${esc(t.dose || "-")}</div>
             ${t.status === "done" ? `<div style="margin-top:6px;font-size:13px;color:var(--ok);"><strong>Holat:</strong> ${esc(t.condition || "-")} | AD: ${esc(t.bp || "-")} | T°: ${esc(t.temp || "-")} (${esc(t.nurseName || "Hamshira")})</div>` : ""}
+
           </div>
         `).join("");
       });
@@ -608,3 +614,4 @@
   </script>
 </body>
 </html>
+
