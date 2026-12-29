@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hamshiralar paneli — Marg'ilon Tibbiy Diagnostika v7.0</title>
+  <title>Hamshiralar paneli — Marg'ilon Tibbiy Diagnostika v7.2</title>
   <meta name="theme-color" content="#0B3B66" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -66,28 +66,56 @@
       <div class="kpi"><small>Jami topshiriqlar</small><strong id="kpiAll">0</strong></div>
     </div>
 
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-      <button type="button" class="btn btn-sm btn-primary filter-btn" data-filter="all">Barchasi</button>
-      <button type="button" class="btn btn-sm btn-outline filter-btn" data-filter="due">Vaqti keldi 🔔</button>
-      <button type="button" class="btn btn-sm btn-outline filter-btn" data-filter="pending">Kutilmoqda ⏳</button>
-      <button type="button" class="btn btn-sm btn-outline filter-btn" data-filter="done">Berilgan ✅</button>
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-ntab="nTabTasks">Ukol / Dori eslatmalari <span id="nDueBadge" class="pill pill-danger" style="margin-left:4px;">0</span></button>
+      <button type="button" class="tab-btn" data-ntab="nTabStayed">Klinikada qolganlar (xonalar) <span id="nStayedBadge" class="pill pill-warn" style="margin-left:4px;">0</span></button>
     </div>
 
-    <div class="card table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Bemor</th>
-            <th>Ukol / Dori va doza</th>
-            <th>Shifokor</th>
-            <th>Vaqti</th>
-            <th>Holat</th>
-            <th>Bemor ahvoli / Amal</th>
-          </tr>
-        </thead>
-        <tbody id="tasksBody"></tbody>
-      </table>
-    </div>
+    <section id="nTabTasks">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+        <button type="button" class="btn btn-sm btn-primary filter-btn" data-filter="all">Barchasi</button>
+        <button type="button" class="btn btn-sm btn-outline filter-btn" data-filter="due">Vaqti keldi 🔔</button>
+        <button type="button" class="btn btn-sm btn-outline filter-btn" data-filter="pending">Kutilmoqda ⏳</button>
+        <button type="button" class="btn btn-sm btn-outline filter-btn" data-filter="done">Berilgan ✅</button>
+      </div>
+
+      <div class="card table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Bemor / Xona</th>
+              <th>Ukol / Dori va doza</th>
+              <th>Shifokor</th>
+              <th>Vaqti</th>
+              <th>Holat</th>
+              <th>Bemor ahvoli / Amal</th>
+            </tr>
+          </thead>
+          <tbody id="tasksBody"></tbody>
+        </table>
+
+      </div>
+    </section>
+
+    <section id="nTabStayed" class="hidden">
+      <div class="card table-wrap">
+        <h3 style="color:var(--navy);margin-bottom:6px;">Hozirda klinikada yotgan bemorlar</h3>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:10px;">Qaysi bemor qaysi xona/palatada yotgani va navbatdagi ukol/dori vaqti shu yerda ko‘rinadi.</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Bemor</th>
+              <th>Telefon</th>
+              <th>Xona / Palata</th>
+              <th>Shifokor</th>
+              <th>Qoldirilgan vaqti</th>
+              <th>Amal</th>
+            </tr>
+          </thead>
+          <tbody id="nurseStayedBody"></tbody>
+        </table>
+      </div>
+    </section>
   </main>
 
   <!-- Modal: Record Medicine Given + Patient Condition -->
@@ -147,6 +175,8 @@
 
     let currentNurse = JSON.parse(localStorage.getItem("mtd_nurse") || "null");
     let allTasks = [];
+    let allStayed = [];
+    const findWardRoom = (phoneKey) => { const f = allStayed.find(a => a.phoneKey === phoneKey); return f ? (f.wardRoom || 'Ko‘rsatilmagan') : ''; };
     let currentFilter = "all";
     let activeTask = null;
     let notifiedIds = new Set();
@@ -158,6 +188,7 @@
       if (!ms) return false;
       return ms <= Date.now() + 5 * 60 * 1000; // 5 daqiqa oldindan ogohlantiradi
     }
+
 
     function checkDueAlerts() {
       const dueList = allTasks.filter(isDue);
@@ -190,6 +221,7 @@
       const doneCount = allTasks.filter((t) => t.status === "done").length;
 
       document.getElementById("kpiDue").textContent = dueCount;
+      document.getElementById("nDueBadge").textContent = dueCount;
       document.getElementById("kpiPending").textContent = pendingCount;
       document.getElementById("kpiDone").textContent = doneCount;
       document.getElementById("kpiAll").textContent = allTasks.length;
@@ -220,7 +252,7 @@
 
         return `
           <tr class="${cls}">
-            <td><strong>${esc(t.patientName)}</strong><div style="font-size:12px;color:var(--muted);">${esc(t.phone || "")}</div></td>
+            <td><strong>${esc(t.patientName)}</strong><div style="font-size:12px;color:var(--muted);">${esc(t.phone || "")} ${findWardRoom(t.phoneKey) ? "• <strong>" + esc(findWardRoom(t.phoneKey)) + "</strong>" : ""}</div></td>
             <td><strong>${esc(t.type)}</strong>: ${esc(t.medicine)}<div style="font-size:12px;color:var(--muted);">Doza: ${esc(t.dose || "-")} ${t.note ? "• " + esc(t.note) : ""}</div></td>
             <td>${esc(t.doctorName || "-")}</td>
             <td><strong>${esc(t.scheduledTime || fmtDateTime(t.scheduledAtMs))}</strong></td>
@@ -253,6 +285,58 @@
       const badge = document.getElementById("nurseBadge");
       badge.classList.remove("hidden");
       badge.textContent = `${currentNurse.name} (${currentNurse.shift || "Hamshira"})`;
+
+
+      document.querySelectorAll("[data-ntab]").forEach((btn) => {
+        btn.onclick = () => {
+          document.querySelectorAll("[data-ntab]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          ["nTabTasks", "nTabStayed"].forEach((id) => {
+            document.getElementById(id).classList.toggle("hidden", id !== btn.dataset.ntab);
+          });
+        };
+      });
+
+      onSnapshot(collection(db, COLLECTIONS.appointments), (snap) => {
+        allStayed = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+          .filter((a) => a.status === "done" && a.stayStatus === "stayed")
+          .sort((a, b) => (b.doneAtMs || b.createdAtMs || 0) - (a.doneAtMs || a.createdAtMs || 0));
+        document.getElementById("nStayedBadge").textContent = allStayed.length;
+        const sb = document.getElementById("nurseStayedBody");
+        sb.innerHTML = allStayed.map((a) => `
+          <tr>
+            <td><strong>${esc(a.patientName)}</strong></td>
+            <td>${esc(a.phone || "-")}</td>
+            <td><strong>${esc(a.wardRoom || "Ko‘rsatilmagan")}</strong></td>
+            <td>${esc(a.doctorName || "-")}</td>
+            <td>${fmtDateTime(a.doneAtMs || a.createdAtMs)}</td>
+            <td style="white-space:nowrap;">
+              <button class="btn btn-sm btn-outline edit-ward-btn" data-id="${a.id}" data-room="${esc(a.wardRoom || "")}">Xona o‘zgartirish</button>
+              <button class="btn btn-sm btn-ok n-discharge-btn" data-id="${a.id}">Ketdi</button>
+            </td>
+          </tr>
+        `).join("") || '<tr><td colspan="6">Hozirda klinikada qolgan bemorlar yo‘q.</td></tr>';
+
+        sb.querySelectorAll(".edit-ward-btn").forEach((btn) => {
+          btn.onclick = async () => {
+            const newRoom = prompt("Yangi xona / palata raqami:", btn.dataset.room || "");
+            if (newRoom === null) return;
+            await updateDoc(doc(db, COLLECTIONS.appointments, btn.dataset.id), { wardRoom: newRoom.trim() || "Ko‘rsatilmagan" });
+            showToast("Xona raqami yangilandi!", "ok");
+          };
+        });
+        sb.querySelectorAll(".n-discharge-btn").forEach((btn) => {
+          btn.onclick = async () => {
+            await updateDoc(doc(db, COLLECTIONS.appointments, btn.dataset.id), {
+              stayStatus: "left",
+              stayLabel: "Klinikada qolmadi (Javob berildi)",
+              dischargedAtMs: Date.now()
+            });
+            showToast("Bemorga javob berildi — ro‘yxatdan chiqarildi.", "info");
+          };
+        });
+        renderTasks();
+      });
 
       onSnapshot(collection(db, COLLECTIONS.nurseTasks), (snap) => {
         allTasks = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -296,6 +380,7 @@
         showToast("Bildirishnomalar yoqildi!", "ok");
       }
     });
+
 
     document.querySelectorAll(".filter-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
