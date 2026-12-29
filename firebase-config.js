@@ -3,13 +3,13 @@
 // TOPSHIRISHDAN OLDIN: quyidagi qiymatlarni klinikaning yangi bo'sh
 // Firebase loyihasidan olingan kalitlar bilan almashtiring.
 // =========================================================================
-export const firebaseConfig = {
-  apiKey: "REPLACE_WITH_BUYER_API_KEY",
-  authDomain: "REPLACE_WITH_BUYER_PROJECT.firebaseapp.com",
-  projectId: "REPLACE_WITH_BUYER_PROJECT_ID",
-  storageBucket: "REPLACE_WITH_BUYER_PROJECT.firebasestorage.app",
-  messagingSenderId: "REPLACE_WITH_SENDER_ID",
-  appId: "REPLACE_WITH_APP_ID"
+const firebaseConfig = {
+  apiKey: "AIzaSyDd1RNtWdC4rL2Q6DC72t78H_HDisAuWKs",
+  authDomain: "marg-ilon-tibbiy-diagnostika.firebaseapp.com",
+  projectId: "marg-ilon-tibbiy-diagnostika",
+  storageBucket: "marg-ilon-tibbiy-diagnostika.firebasestorage.app",
+  messagingSenderId: "585628222494",
+  appId: "1:585628222494:web:159d1039881e9c8bfbda0f"
 };
 
 export const CLINIC_INFO = {
