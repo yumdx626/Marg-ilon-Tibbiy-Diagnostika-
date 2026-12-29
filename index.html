@@ -187,7 +187,7 @@
 
   <footer class="footer">
     <div class="container footer-inner">
-      <div>© 2026 <strong>Marg'ilon Tibbiy Diagnostika</strong> • v7.0</div>
+      <div>© 2026 <strong>Marg'ilon Tibbiy Diagnostika</strong> • v7.2</div>
       <div>Mustaqillik ko‘chasi, 406, Marg‘ilon • +998 95 401 13 03</div>
     </div>
   </footer>
@@ -209,8 +209,14 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
+    const DAY_MS = 24 * 60 * 60 * 1000;
     let doctorsList = [];
     let todayAppts = [];
+    function formatRemaining(ms) {
+      const h = Math.floor(ms / 3600000);
+      const m = Math.floor((ms % 3600000) / 60000);
+      return h > 0 ? `${h} soat ${m} daq.` : `${Math.max(1, m)} daq.`;
+    }
     let trackedPhone = cleanPhone(localStorage.getItem("mtd_patient_phone") || "");
     let lastAheadKey = "";
 
@@ -230,8 +236,9 @@
     });
 
     function getActiveQueueForDoctor(doctorId) {
+      const now = Date.now();
       return todayAppts
-        .filter((a) => a.doctorId === doctorId && (a.status === "waiting" || a.status === "calling"))
+        .filter((a) => a.doctorId === doctorId && (a.status === "waiting" || a.status === "calling") && (now - (a.createdAtMs || 0)) < DAY_MS)
         .sort((a, b) => (a.queueNumber || 0) - (b.queueNumber || 0));
     }
 
@@ -287,12 +294,35 @@
         return;
       }
 
+      const now = Date.now();
       const mine = todayAppts
-        .filter((a) => a.phoneKey === trackedPhone && (a.status === "waiting" || a.status === "calling"))
+        .filter((a) => a.phoneKey === trackedPhone && (a.status === "waiting" || a.status === "calling") && (now - (a.createdAtMs || 0)) < DAY_MS)
         .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0))[0];
 
       if (!mine) {
-        sec.classList.add("hidden");
+        const recentDone = todayAppts
+          .filter((a) => a.phoneKey === trackedPhone && a.status === "done" && (now - (a.doneAtMs || a.createdAtMs || 0)) < DAY_MS)
+          .sort((a, b) => (b.doneAtMs || b.createdAtMs || 0) - (a.doneAtMs || a.createdAtMs || 0))[0];
+        if (!recentDone) {
+          sec.classList.add("hidden");
+          return;
+        }
+        sec.classList.remove("hidden");
+        const remainMs = DAY_MS - (now - (recentDone.doneAtMs || recentDone.createdAtMs || 0));
+        const stayText = recentDone.stayStatus === "stayed" ? "Klinikada qoldi" : "Klinikada qolmadi";
+        const banner = document.getElementById("queueAlertBanner");
+        banner.className = recentDone.stayStatus === "stayed" ? "alert-banner alert-info" : "alert-banner alert-ok";
+        document.getElementById("queueAlertTitle").textContent = `✅ Ko‘rik yakunlandi — ${stayText}`;
+        document.getElementById("queueAlertSub").textContent = `Yangi navbat olish ${formatRemaining(remainMs)} dan keyin avtomatik ochiladi.`;
+        document.getElementById("qtNumber").textContent = `№ ${recentDone.queueNumber || "-"}`;
+        document.getElementById("qtDoctor").textContent = `${recentDone.doctorName || "Shifokor"} (${recentDone.room || "Klinika"})`;
+        document.getElementById("qtAhead").textContent = "Tugadi";
+        document.getElementById("qtEta").textContent = `Holat: ${stayText}`;
+        document.getElementById("qtStatus").innerHTML = recentDone.stayStatus === "stayed"
+          ? '<span class="pill pill-warn">Klinikada qoldi</span>'
+          : '<span class="pill pill-ok">Klinikada qolmadi</span>';
+        document.getElementById("qtUpdated").textContent = `Yangilandi: ${new Date().toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit" })}`;
+        lastAheadKey = "";
         return;
       }
 
@@ -300,6 +330,7 @@
       const docQueue = getActiveQueueForDoctor(mine.doctorId);
       const myIdx = docQueue.findIndex((a) => a.id === mine.id);
       const ahead = myIdx > 0 ? myIdx : 0;
+      const totalInQueue = docQueue.length;
       const etaMin = ahead * 12;
 
       const banner = document.getElementById("queueAlertBanner");
@@ -309,43 +340,55 @@
 
       document.getElementById("qtNumber").textContent = `№ ${mine.queueNumber || "-"}`;
       document.getElementById("qtDoctor").textContent = `${mine.doctorName || "Shifokor"} (${mine.room || "Klinika"})`;
-      document.getElementById("qtAhead").textContent = mine.status === "calling" ? "0" : `${ahead} kishi`;
+      document.getElementById("qtAhead").textContent = mine.status === "calling"
+        ? `0 (jami: ${totalInQueue} ta)`
+        : `${ahead} kishi (jami: ${totalInQueue} ta)`;
       document.getElementById("qtEta").textContent = mine.status === "calling"
         ? "Hozir kirishingiz mumkin!"
         : `Taxminiy kutish: ~${etaMin} daq.`;
       document.getElementById("qtUpdated").textContent = `Yangilandi: ${new Date().toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit" })}`;
 
       let notifKey = `${mine.id}:${mine.status}:${ahead}`;
+      const prevAhead = window._mtdLastAhead;
+      const movedForward = (typeof prevAhead === "number" && ahead < prevAhead);
+
       if (mine.status === "calling") {
         banner.className = "alert-banner alert-ok";
         titleEl.textContent = "🎉 Sizning navbatingiz keldi!";
-        subEl.textContent = `${mine.doctorName || "Shifokor"} (${mine.room || "kabinet"}) sizni kutmoqda. Iltimos, kiring.`;
+        subEl.textContent = `${mine.doctorName || "Shifokor"} (${mine.room || "kabinet"}) sizni kutmoqda. Jami faol navbat: ${totalInQueue} ta.`;
         statusEl.innerHTML = '<span class="pill pill-ok">Chaqirilmoqda!</span>';
         if (lastAheadKey && lastAheadKey !== notifKey) {
           playAlertSound();
-          sendBrowserNotification("Navbatingiz keldi!", `${mine.doctorName} sizni kutmoqda (${mine.room || "kabinet"}).`);
+          sendBrowserNotification("Navbatingiz keldi!", `${mine.doctorName} sizni kutmoqda (${mine.room || "kabinet"}). Jami navbat: ${totalInQueue} ta.`);
           showToast("🎉 Sizning navbatingiz keldi! Xonaga kiring.", "ok");
         }
       } else if (ahead === 0) {
         banner.className = "alert-banner alert-info";
-        titleEl.textContent = "⏳ Siz birinchisiz — tayyor turing";
-        subEl.textContent = `Sizdan oldin hech kim qolmadi. Shifokor tez orada chaqiradi.`;
+        titleEl.textContent = movedForward ? "🔔 Navbatingiz oldinga siljidi — siz birinchisiz!" : "⏳ Siz birinchisiz — tayyor turing";
+        subEl.textContent = `Sizdan oldin hech kim qolmadi • Jami faol navbat: ${totalInQueue} ta (№ ${mine.queueNumber}).`;
         statusEl.innerHTML = '<span class="pill pill-warn">Navbat sizda</span>';
         if (lastAheadKey && lastAheadKey !== notifKey) {
           playAlertSound();
-          sendBrowserNotification("Siz birinchisiz!", `Navbat №${mine.queueNumber}: tayyor turing.`);
-          showToast("Sizdan oldin hech kim qolmadi — tayyor turing!", "warn");
+          sendBrowserNotification("Navbatingiz oldinga siljidi!", `Siz birinchisiz (№${mine.queueNumber}). Jami faol navbat: ${totalInQueue} ta.`);
+          showToast(`Navbatingiz oldinga siljidi — siz birinchisiz! (Jami: ${totalInQueue} ta)`, "warn");
         }
       } else {
         banner.className = "alert-banner alert-info";
-        titleEl.textContent = `🔔 Sizdan oldin ${ahead} ta navbat qoldi`;
-        subEl.textContent = `Navbat № ${mine.queueNumber}. Oldingizdagi bemorlar tugaganda avtomatik bildirishnoma olasiz.`;
+        titleEl.textContent = movedForward
+          ? `🔔 Navbatingiz oldinga siljidi! Oldingizda ${ahead} ta navbat qoldi`
+          : `🔔 Sizdan oldin ${ahead} ta navbat qoldi (jami: ${totalInQueue} ta)`;
+        subEl.textContent = `Navbat № ${mine.queueNumber} • Shifokorda jami faol navbat: ${totalInQueue} ta. Har gal siljiganda bildirishnoma olasiz.`;
         statusEl.innerHTML = '<span class="pill pill-info">Kutilmoqda</span>';
         if (lastAheadKey && lastAheadKey !== notifKey) {
-          sendBrowserNotification("Navbat siljidi", `Sizdan oldin yana ${ahead} ta bemor qoldi.`);
-          showToast(`Navbat yangilandi: oldingizda ${ahead} kishi qoldi.`, "info");
+          playAlertSound();
+          const notifBody = movedForward
+            ? `Navbatingiz oldinga siljidi! Oldingizda ${ahead} kishi qoldi (jami: ${totalInQueue} ta).`
+            : `Oldingizda ${ahead} kishi qoldi • Jami navbat: ${totalInQueue} ta.`;
+          sendBrowserNotification("Navbatingiz oldinga siljidi!", notifBody);
+          showToast(notifBody, "info");
         }
       }
+      window._mtdLastAhead = ahead;
       lastAheadKey = notifKey;
     }
 
@@ -354,8 +397,10 @@
       renderDoctors();
     });
 
-    onSnapshot(query(collection(db, COLLECTIONS.appointments), where("date", "==", todayISO())), (snap) => {
-      todayAppts = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    onSnapshot(collection(db, COLLECTIONS.appointments), (snap) => {
+      const now = Date.now();
+      todayAppts = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+        .filter((a) => (now - (a.doneAtMs || a.createdAtMs || 0)) < DAY_MS);
       renderDoctors();
       updateLiveQueueTracker();
       if (trackedPhone && !document.getElementById("cabResults").classList.contains("hidden")) {
@@ -374,6 +419,19 @@
 
       if (!doctor || phoneKey.length < 9) {
         showToast("Shifokor va to‘g‘ri telefon raqamini kiriting.", "warn");
+        return;
+      }
+
+      const now = Date.now();
+      const myActive = todayAppts.find((a) => a.phoneKey === phoneKey && (a.status === "waiting" || a.status === "calling") && (now - (a.createdAtMs || 0)) < DAY_MS);
+      if (myActive) {
+        showToast(`Sizda faol navbat bor (№ ${myActive.queueNumber}). Ko‘rik tugashini kuting.`, "warn");
+        return;
+      }
+      const myRecentDone = todayAppts.find((a) => a.phoneKey === phoneKey && a.status === "done" && (now - (a.doneAtMs || a.createdAtMs || 0)) < DAY_MS);
+      if (myRecentDone) {
+        const rem = DAY_MS - (now - (myRecentDone.doneAtMs || myRecentDone.createdAtMs || 0));
+        showToast(`Oxirgi ko‘rik yakunlangan. Yangi navbat ${formatRemaining(rem)} dan keyin ochiladi.`, "info");
         return;
       }
 
@@ -444,8 +502,9 @@
       box.innerHTML = rows.map((a) => {
         const q = getActiveQueueForDoctor(a.doctorId);
         const idx = q.findIndex((x) => x.id === a.id);
-        const aheadText = a.status === "waiting" ? `Oldingizda: ${Math.max(0, idx)} kishi` : (a.status === "calling" ? "Sizni chaqirishmoqda!" : "Yakunlangan");
-        const pill = a.status === "done" ? "pill-ok" : (a.status === "calling" ? "pill-warn" : "pill-info");
+        const staySuffix = a.stayStatus === "stayed" ? " • Klinikada qoldi" : (a.stayStatus === "left" ? " • Klinikada qolmadi" : "");
+        const aheadText = a.status === "waiting" ? `Oldingizda: ${Math.max(0, idx)} kishi` : (a.status === "calling" ? "Sizni chaqirishmoqda!" : `Yakunlangan${staySuffix}`);
+        const pill = a.status === "done" ? (a.stayStatus === "stayed" ? "pill-warn" : "pill-ok") : (a.status === "calling" ? "pill-warn" : "pill-info");
         return `
           <div class="card-soft" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
             <div>
