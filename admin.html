@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin paneli — Marg'ilon Tibbiy Diagnostika v7.0</title>
+  <title>Admin paneli — Marg'ilon Tibbiy Diagnostika v7.2</title>
   <meta name="theme-color" content="#0B3B66" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -24,7 +24,7 @@
         </span>
       </a>
       <div style="display:flex;align-items:center;gap:10px;">
-        <span class="badge-247">Admin v7.0</span>
+        <span class="badge-247">Admin v7.2</span>
         <button id="logoutBtn" class="btn btn-outline btn-sm hidden">Chiqish</button>
       </div>
     </div>
@@ -63,6 +63,7 @@
       <button type="button" class="tab-btn" data-tab="panelNurses">Hamshiralar</button>
       <button type="button" class="tab-btn" data-tab="panelPharmacies">Dorixonalar</button>
       <button type="button" class="tab-btn" data-tab="panelTasks">Ukol / Dori monitoringi</button>
+      <button type="button" class="tab-btn" data-tab="panelStayed">Klinikada qolganlar <span id="admStayedBadge" class="pill pill-warn" style="margin-left:4px;">0</span></button>
     </div>
 
     <!-- Doctors -->
@@ -92,6 +93,7 @@
     <!-- Nurses -->
     <section id="panelNurses" class="hidden">
       <div class="card" style="margin-bottom:16px;">
+
         <h3 style="color:var(--navy);margin-bottom:12px;">Yangi hamshirani ro‘yxatdan o‘tkazish</h3>
         <form id="addNurseForm">
           <div class="form-grid">
@@ -153,6 +155,24 @@
         </table>
       </div>
     </section>
+
+    <!-- Stayed Patients & Recent Visits -->
+    <section id="panelStayed" class="hidden">
+      <div class="card table-wrap" style="margin-bottom:16px;">
+        <h3 style="color:var(--navy);margin-bottom:8px;">Klinikada qolgan bemorlar (xonalar nazorati)</h3>
+        <table>
+          <thead><tr><th>№</th><th>Bemor</th><th>Telefon</th><th>Shifokor</th><th>Xona / Palata</th><th>Holat</th></tr></thead>
+          <tbody id="admStayedBody"></tbody>
+        </table>
+      </div>
+      <div class="card table-wrap">
+        <h3 style="color:var(--navy);margin-bottom:8px;">Oxirgi 24 soatlik barcha qabullar</h3>
+        <table>
+          <thead><tr><th>№</th><th>Bemor</th><th>Shifokor</th><th>Xona / Palata</th><th>Qolish holati</th></tr></thead>
+          <tbody id="admApptsBody"></tbody>
+        </table>
+      </div>
+    </section>
   </main>
 
   <script type="module">
@@ -170,11 +190,12 @@
 
     let unsubs = [];
 
+
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
-        ["panelDoctors", "panelNurses", "panelPharmacies", "panelTasks"].forEach((id) => {
+        ["panelDoctors", "panelNurses", "panelPharmacies", "panelTasks", "panelStayed"].forEach((id) => {
           document.getElementById(id).classList.toggle("hidden", id !== btn.dataset.tab);
         });
       });
@@ -256,8 +277,37 @@
         bindRowActions();
       }));
 
-      unsubs.push(onSnapshot(query(collection(db, COLLECTIONS.appointments), where("date", "==", todayISO())), (snap) => {
-        document.getElementById("kpiAppts").textContent = snap.size;
+      unsubs.push(onSnapshot(collection(db, COLLECTIONS.appointments), (snap) => {
+        const DAY_MS = 24 * 60 * 60 * 1000;
+        const now = Date.now();
+        const all = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+        const recent = all.filter((a) => (now - (a.doneAtMs || a.createdAtMs || 0)) < DAY_MS);
+        const stayed = all.filter((a) => a.status === "done" && a.stayStatus === "stayed");
+
+        document.getElementById("kpiAppts").textContent = recent.length;
+
+        document.getElementById("admStayedBadge").textContent = stayed.length;
+
+        document.getElementById("admStayedBody").innerHTML = stayed.map((a) => `
+          <tr>
+            <td><strong>№ ${a.queueNumber || "-"}</strong></td>
+            <td><strong>${esc(a.patientName)}</strong></td>
+            <td>${esc(a.phone || "-")}</td>
+            <td>${esc(a.doctorName || "-")}</td>
+            <td><strong>${esc(a.wardRoom || "Ko‘rsatilmagan")}</strong></td>
+            <td><span class="pill pill-warn">Klinikada qoldi</span></td>
+          </tr>
+        `).join("") || '<tr><td colspan="6">Hozircha klinikada qolgan bemorlar yo‘q.</td></tr>';
+
+        document.getElementById("admApptsBody").innerHTML = recent.map((a) => `
+          <tr>
+            <td><strong>№ ${a.queueNumber || "-"}</strong></td>
+            <td><strong>${esc(a.patientName)}</strong></td>
+            <td>${esc(a.doctorName || "-")}</td>
+            <td>${esc(a.wardRoom || "-")}</td>
+            <td><span class="pill ${a.stayStatus === "stayed" ? "pill-warn" : (a.status === "done" ? "pill-ok" : "pill-info")}">${a.status === "done" ? (a.stayStatus === "stayed" ? "Klinikada qoldi" : "Klinikada qolmadi") : (a.status === "calling" ? "Chaqirilmoqda" : "Kutilmoqda")}</span></td>
+          </tr>
+        `).join("") || '<tr><td colspan="5">Oxirgi 24 soatda qabullar yo‘q.</td></tr>';
       }));
 
       unsubs.push(onSnapshot(collection(db, COLLECTIONS.nurseTasks), (snap) => {
@@ -331,6 +381,7 @@
       const phone = document.getElementById("phPhone").value.trim();
       await addDoc(collection(db, COLLECTIONS.pharmacies), {
         name: document.getElementById("phName").value.trim(),
+
         ownerName: document.getElementById("phOwner").value.trim(),
         phone,
         phoneKey: cleanPhone(phone),
