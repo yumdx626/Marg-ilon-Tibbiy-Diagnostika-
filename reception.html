@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Qabulxona — Marg'ilon Tibbiy Diagnostika v7.0</title>
+  <title>Qabulxona — Marg'ilon Tibbiy Diagnostika v7.2</title>
   <meta name="theme-color" content="#0B3B66" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -20,7 +20,7 @@
         <span id="logoMount"></span>
         <span class="brand-text">
           <strong>Marg'ilon Tibbiy Diagnostika</strong>
-          <span>Qabulxona (Registratura) paneli</span>
+          <span>Qabulxona (Registratura) paneli — v7.2</span>
         </span>
       </a>
       <span class="badge-247">● 24/7 Jonli navbat</span>
@@ -40,22 +40,23 @@
           <div class="form-group"><label>Izoh</label><input id="wNote" placeholder="Qabul sababi (ixtiyoriy)" /></div>
           <button type="submit" class="btn btn-primary btn-block">Navbat raqami berish</button>
         </form>
+        <div id="walkInResult" class="alert-banner alert-ok hidden" style="margin-top:12px;"></div>
       </div>
       <div class="card-soft">
-        <h3 style="color:var(--navy);margin-bottom:8px;">Bugungi qisqa holat</h3>
+        <h3 style="color:var(--navy);margin-bottom:8px;">Oxirgi 24 soatlik holat</h3>
         <div class="grid-2" style="margin-top:10px;">
-          <div class="kpi"><small>Jami navbat</small><strong id="kpiTotal">0</strong></div>
-          <div class="kpi kpi-warn"><small>Kutilmoqda</small><strong id="kpiWait">0</strong></div>
-          <div class="kpi kpi-ok"><small>Yakunlangan</small><strong id="kpiDone">0</strong></div>
-          <div class="kpi"><small>Shifokorlar</small><strong id="kpiDocs">0</strong></div>
+          <div class="kpi"><small>Jami navbat (24 soat)</small><strong id="kpiTotal">0</strong></div>
+          <div class="kpi kpi-warn"><small>Faol kutayotgan</small><strong id="kpiWait">0</strong></div>
+          <div class="kpi kpi-danger"><small>Klinikada qolganlar</small><strong id="kpiStayed">0</strong></div>
+          <div class="kpi kpi-ok"><small>Qolmadi (ketganlar)</small><strong id="kpiLeft">0</strong></div>
         </div>
       </div>
     </div>
 
-    <div class="card table-wrap">
-      <h3 style="color:var(--navy);margin-bottom:10px;">Bugungi barcha navbatlar</h3>
+    <div class="card table-wrap" style="margin-bottom:18px;">
+      <h3 style="color:var(--navy);margin-bottom:10px;">Barcha navbatlar va holatlar (oxirgi 24 soat)</h3>
       <table>
-        <thead><tr><th>№</th><th>Bemor</th><th>Shifokor</th><th>Telefon</th><th>Holat</th><th>Amal</th></tr></thead>
+        <thead><tr><th>№</th><th>Bemor</th><th>Shifokor</th><th>Telefon</th><th>Navbat o‘rni / Xona</th><th>Holat</th><th>Amal</th></tr></thead>
         <tbody id="allQueueBody"></tbody>
       </table>
     </div>
@@ -64,49 +65,108 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
-      getFirestore, collection, addDoc, updateDoc, doc, query, where, onSnapshot, serverTimestamp
+      getFirestore, collection, addDoc, updateDoc, doc, onSnapshot, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
     import { firebaseConfig, COLLECTIONS, LOGO_SVG, esc, cleanPhone, todayISO, showToast } from "./firebase-config.js";
 
     document.getElementById("logoMount").innerHTML = LOGO_SVG;
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
+    const DAY_MS = 24 * 60 * 60 * 1000;
 
     let doctorsList = [];
-    let todayAppts = [];
+    let allAppts = [];
+
+    function getActiveQueue(doctorId) {
+      const now = Date.now();
+      return allAppts
+        .filter((a) => a.doctorId === doctorId && (a.status === "waiting" || a.status === "calling") && (now - (a.createdAtMs || 0)) < DAY_MS)
+        .sort((a, b) => (a.queueNumber || 0) - (b.queueNumber || 0));
+    }
 
     onSnapshot(collection(db, COLLECTIONS.doctors), (snap) => {
       doctorsList = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => d.active !== false);
-      document.getElementById("kpiDocs").textContent = doctorsList.length;
-      document.getElementById("wDoc").innerHTML = '<option value="">— Shifokorni tanlang —</option>' +
-        doctorsList.map((d) => `<option value="${esc(d.id)}">${esc(d.name)} — ${esc(d.position || "")}</option>`).join("");
+      renderDocSelect();
     });
 
-    onSnapshot(query(collection(db, COLLECTIONS.appointments), where("date", "==", todayISO())), (snap) => {
-      todayAppts = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
-      document.getElementById("kpiTotal").textContent = todayAppts.length;
-      document.getElementById("kpiWait").textContent = todayAppts.filter((a) => a.status === "waiting").length;
-      document.getElementById("kpiDone").textContent = todayAppts.filter((a) => a.status === "done").length;
+    function renderDocSelect() {
+      const sel = document.getElementById("wDoc");
+      const prev = sel.value;
+      sel.innerHTML = '<option value="">— Shifokorni tanlang —</option>' +
 
-      document.getElementById("allQueueBody").innerHTML = todayAppts.map((a) => `
-        <tr class="${a.status === "done" ? "row-done" : ""}">
-          <td><strong>№ ${a.queueNumber || "-"}</strong></td>
-          <td><strong>${esc(a.patientName)}</strong></td>
-          <td>${esc(a.doctorName)}</td>
-          <td>${esc(a.phone)}</td>
-          <td><span class="pill ${a.status === "done" ? "pill-ok" : (a.status === "calling" ? "pill-warn" : "pill-info")}">${a.status === "done" ? "Yakunlandi" : (a.status === "calling" ? "Chaqirilmoqda" : "Kutilmoqda")}</span></td>
-          <td style="white-space:nowrap;">
-            ${a.status === "waiting" ? `<button class="btn btn-sm btn-warn call-btn" data-id="${a.id}">Chaqirish</button>` : ""}
-            ${a.status !== "done" ? `<button class="btn btn-sm btn-ok done-btn" data-id="${a.id}">Tugatish</button>` : ""}
-          </td>
-        </tr>
-      `).join("") || '<tr><td colspan="6">Bugun navbatlar yo‘q.</td></tr>';
+        doctorsList.map((d) => `<option value="${esc(d.id)}">${esc(d.name)} — ${esc(d.position || "")} (navbat: ${getActiveQueue(d.id).length})</option>`).join("");
+      if (prev) sel.value = prev;
+    }
+
+    onSnapshot(collection(db, COLLECTIONS.appointments), (snap) => {
+      const now = Date.now();
+      allAppts = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+        .filter((a) => (now - (a.doneAtMs || a.createdAtMs || 0)) < DAY_MS || a.stayStatus === "stayed")
+        .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+
+      renderDocSelect();
+      document.getElementById("kpiTotal").textContent = allAppts.length;
+      document.getElementById("kpiWait").textContent = allAppts.filter((a) => a.status === "waiting" || a.status === "calling").length;
+      document.getElementById("kpiStayed").textContent = allAppts.filter((a) => a.status === "done" && a.stayStatus === "stayed").length;
+      document.getElementById("kpiLeft").textContent = allAppts.filter((a) => a.status === "done" && a.stayStatus === "left").length;
+
+      document.getElementById("allQueueBody").innerHTML = allAppts.map((a) => {
+        const dq = getActiveQueue(a.doctorId);
+        const idx = dq.findIndex((x) => x.id === a.id);
+        let posOrRoom = "-";
+        if (a.status === "waiting" || a.status === "calling") {
+          posOrRoom = a.status === "calling"
+            ? `Chaqirilmoqda (jami: ${dq.length})`
+            : `Oldida: ${Math.max(0, idx)} kishi (jami: ${dq.length})`;
+        } else if (a.stayStatus === "stayed") {
+          posOrRoom = `Palata: ${esc(a.wardRoom || "Ko‘rsatilmagan")}`;
+        }
+
+        let badge = '<span class="pill pill-info">Kutilmoqda</span>';
+        if (a.status === "calling") badge = '<span class="pill pill-warn">Chaqirilmoqda</span>';
+        else if (a.status === "done") {
+          badge = a.stayStatus === "stayed"
+            ? '<span class="pill pill-warn">Klinikada qoldi</span>'
+            : '<span class="pill pill-ok">Klinikada qolmadi</span>';
+        }
+
+        return `
+          <tr class="${a.status === "done" && a.stayStatus !== "stayed" ? "row-done" : ""}">
+            <td><strong>№ ${a.queueNumber || "-"}</strong></td>
+            <td><strong>${esc(a.patientName)}</strong></td>
+            <td>${esc(a.doctorName)}</td>
+            <td>${esc(a.phone)}</td>
+            <td><strong>${posOrRoom}</strong></td>
+            <td>${badge}</td>
+            <td style="white-space:nowrap;">
+              ${a.status === "waiting" ? `<button class="btn btn-sm btn-warn call-btn" data-id="${a.id}">Chaqirish</button>` : ""}
+              ${a.status !== "done" ? `<button class="btn btn-sm btn-teal stay-btn" data-id="${a.id}">Qoldi</button> <button class="btn btn-sm btn-ok left-btn" data-id="${a.id}">Qolmadi</button>` : ""}
+            </td>
+          </tr>
+        `;
+      }).join("") || '<tr><td colspan="7">Navbatlar yo‘q.</td></tr>';
 
       document.querySelectorAll(".call-btn").forEach((b) => {
-        b.onclick = () => updateDoc(doc(db, COLLECTIONS.appointments, b.dataset.id), { status: "calling" });
+        b.onclick = () => updateDoc(doc(db, COLLECTIONS.appointments, b.dataset.id), { status: "calling", calledAtMs: Date.now() });
       });
-      document.querySelectorAll(".done-btn").forEach((b) => {
-        b.onclick = () => updateDoc(doc(db, COLLECTIONS.appointments, b.dataset.id), { status: "done" });
+      document.querySelectorAll(".stay-btn").forEach((b) => {
+        b.onclick = async () => {
+          const room = (prompt("Bemor qaysi xona / palatada qoladi? (masalan: 204-palata)", "") || "").trim();
+          await updateDoc(doc(db, COLLECTIONS.appointments, b.dataset.id), {
+            status: "done", stayStatus: "stayed", stayLabel: "Klinikada qoldi",
+            wardRoom: room || "Ko‘rsatilmagan", doneAtMs: Date.now()
+          });
+          showToast("Klinikada QOLDI deb belgilandi.", "ok");
+        };
+      });
+      document.querySelectorAll(".left-btn").forEach((b) => {
+        b.onclick = async () => {
+          await updateDoc(doc(db, COLLECTIONS.appointments, b.dataset.id), {
+            status: "done", stayStatus: "left", stayLabel: "Klinikada qolmadi",
+            wardRoom: "", doneAtMs: Date.now()
+          });
+          showToast("Klinikada QOLMADI deb belgilandi.", "info");
+        };
       });
     });
 
@@ -115,15 +175,21 @@
       const docId = document.getElementById("wDoc").value;
       const doctor = doctorsList.find((d) => d.id === docId);
       if (!doctor) return;
-      const maxNum = todayAppts.filter((a) => a.doctorId === docId).reduce((m, a) => Math.max(m, Number(a.queueNumber || 0)), 0);
+      const now = Date.now();
+      const docRecent = allAppts.filter((a) => a.doctorId === docId && (now - (a.createdAtMs || 0)) < DAY_MS);
+      const maxNum = docRecent.reduce((m, a) => Math.max(m, Number(a.queueNumber || 0)), 0);
+      const ahead = getActiveQueue(docId).length;
+      const queueNumber = maxNum + 1;
       const phone = document.getElementById("wPhone").value.trim();
+
       await addDoc(collection(db, COLLECTIONS.appointments), {
         date: todayISO(),
-        queueNumber: maxNum + 1,
+        queueNumber,
         doctorId: doctor.id,
         doctorName: doctor.name,
         room: doctor.room || "Klinika",
         patientName: document.getElementById("wName").value.trim(),
+
         phone,
         phoneKey: cleanPhone(phone),
         note: document.getElementById("wNote").value.trim(),
@@ -132,8 +198,12 @@
         createdAtMs: Date.now(),
         createdAt: serverTimestamp()
       });
+
+      const res = document.getElementById("walkInResult");
+      res.classList.remove("hidden");
+      res.innerHTML = `<strong>✅ Navbat № ${queueNumber} berildi!</strong> Oldida: <strong>${ahead} kishi</strong> • Jami faol navbat: <strong>${ahead + 1} ta</strong>.`;
       e.target.reset();
-      showToast(`Navbat № ${maxNum + 1} berildi!`, "ok");
+      showToast(`Navbat № ${queueNumber} berildi! Oldida ${ahead} kishi.`, "ok");
     });
   </script>
   <script>
