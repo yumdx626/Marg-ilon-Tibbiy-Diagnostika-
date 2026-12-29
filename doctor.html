@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Shifokor paneli — Marg'ilon Tibbiy Diagnostika v7.0</title>
+  <title>Shifokor paneli — Marg'ilon Tibbiy Diagnostika v7.2</title>
   <meta name="theme-color" content="#0B3B66" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -44,18 +44,41 @@
 
   <main id="docApp" class="container section hidden">
     <div class="tabs">
-      <button type="button" class="tab-btn active" data-tab="tabQueue">Bugungi navbat</button>
+      <button type="button" class="tab-btn active" data-tab="tabQueue">Faol navbat <span id="activeCountBadge" class="pill pill-info" style="margin-left:4px;">0</span></button>
+      <button type="button" class="tab-btn" data-tab="tabStayed">Klinikada qolganlar <span id="stayedCountBadge" class="pill pill-warn" style="margin-left:4px;">0</span></button>
       <button type="button" class="tab-btn" data-tab="tabRx">Elektron retsept yozish</button>
       <button type="button" class="tab-btn" data-tab="tabNurseAssign">Hamshiraga ukol / dori tayinlash</button>
     </div>
 
     <!-- Queue -->
     <section id="tabQueue">
-      <div class="card table-wrap">
-        <h3 style="color:var(--navy);margin-bottom:10px;">Jonli navbat (bemor ekranidagi bildirishnoma avtomatik yangilanadi)</h3>
+      <div class="card table-wrap" style="margin-bottom:16px;">
+        <h3 style="color:var(--navy);margin-bottom:6px;">Jonli faol navbat</h3>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:10px;">Qabulni tugatganda <strong>Qoldi</strong> yoki <strong>Qolmadi</strong> ni tanlang — bemor navbatdan darhol chiqadi va keyingisi 1-o‘ringa siljiydi.</p>
         <table>
           <thead><tr><th>№</th><th>Bemor</th><th>Telefon</th><th>Shikoyat</th><th>Holat</th><th>Amal</th></tr></thead>
           <tbody id="queueBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card table-wrap">
+        <h3 style="color:var(--navy);margin-bottom:6px;">Ko‘rik yakunlanganlar (oxirgi 24 soat)</h3>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:10px;">24 soat o‘tgach bemor yana yangi navbat olishi mumkin bo‘ladi.</p>
+        <table>
+          <thead><tr><th>№</th><th>Bemor</th><th>Telefon</th><th>Qolish holati</th><th>Tugallandi</th><th>Amal</th></tr></thead>
+          <tbody id="doneBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Stayed in Clinic -->
+    <section id="tabStayed" class="hidden">
+      <div class="card table-wrap">
+        <h3 style="color:var(--navy);margin-bottom:6px;">Klinikada qolgan bemorlar nazorati</h3>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:10px;">Ko‘rikdan keyin klinikada qolgan bemorlar ro‘yxati. Uyga javob berilganda <strong>Javob berildi</strong> tugmasini bosing.</p>
+        <table>
+          <thead><tr><th>№</th><th>Bemor</th><th>Telefon</th><th>Shikoyat</th><th>Qolgan vaqti</th><th>Amal</th></tr></thead>
+          <tbody id="stayedBody"></tbody>
         </table>
       </div>
     </section>
@@ -70,6 +93,7 @@
             <div class="form-group"><label>Telefon raqami</label><input id="rxPhone" type="tel" placeholder="+998 90 123 45 67" required /></div>
           </div>
           <div class="form-group"><label>Tashxis (qisqacha)</label><input id="rxDiag" placeholder="Masalan: ORVI" /></div>
+
           <div class="form-group">
             <label>Dorilar (har bir qatorda: Dori nomi — Doza/ichish tartibi)</label>
             <textarea id="rxItems" placeholder="Amoksitsillin 500mg — kuniga 3 mahal 5 kun&#10;Paratsetamol — harorat ko'tarilganda" required></textarea>
@@ -132,7 +156,7 @@
       btn.addEventListener("click", () => {
         document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
-        ["tabQueue", "tabRx", "tabNurseAssign"].forEach((id) => {
+        ["tabQueue", "tabStayed", "tabRx", "tabNurseAssign"].forEach((id) => {
           document.getElementById(id).classList.toggle("hidden", id !== btn.dataset.tab);
         });
       });
@@ -146,25 +170,82 @@
       badge.classList.remove("hidden");
       badge.textContent = `${currentDoc.name} (${currentDoc.room || "Klinika"})`;
 
-      onSnapshot(query(collection(db, COLLECTIONS.appointments), where("date", "==", todayISO())), (snap) => {
-        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
-          .filter((a) => a.doctorId === currentDoc.id)
+      const DAY_MS = 24 * 60 * 60 * 1000;
+      const fmtShortTime = (ms) => ms ? new Date(ms).toLocaleString("uz-UZ", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "-";
+
+      onSnapshot(collection(db, COLLECTIONS.appointments), (snap) => {
+        const now = Date.now();
+        const mineAll = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+          .filter((a) => a.doctorId === currentDoc.id);
+
+        // Faol navbat: faqat "waiting" va "calling" (tugaganlar bu yerdan darhol chiqadi)
+        const activeList = mineAll
+          .filter((a) => (a.status === "waiting" || a.status === "calling") && (now - (a.createdAtMs || 0)) < DAY_MS)
           .sort((a, b) => (a.queueNumber || 0) - (b.queueNumber || 0));
 
-        document.getElementById("queueBody").innerHTML = list.map((a) => `
-          <tr class="${a.status === "done" ? "row-done" : ""}">
+        // Oxirgi 24 soatda tugallanganlar
+        const doneList = mineAll
+          .filter((a) => a.status === "done" && (now - (a.doneAtMs || a.createdAtMs || 0)) < DAY_MS)
+          .sort((a, b) => (b.doneAtMs || b.createdAtMs || 0) - (a.doneAtMs || a.createdAtMs || 0));
+
+        // Hozirda klinikada qolgan bemorlar (javob berilmaguncha ko'rinib turadi)
+
+        const stayedList = mineAll
+          .filter((a) => a.status === "done" && a.stayStatus === "stayed")
+          .sort((a, b) => (b.doneAtMs || b.createdAtMs || 0) - (a.doneAtMs || a.createdAtMs || 0));
+
+        document.getElementById("activeCountBadge").textContent = activeList.length;
+        document.getElementById("stayedCountBadge").textContent = stayedList.length;
+
+        document.getElementById("queueBody").innerHTML = activeList.map((a) => `
+          <tr>
             <td><strong>№ ${a.queueNumber || "-"}</strong></td>
             <td><strong>${esc(a.patientName)}</strong></td>
             <td>${esc(a.phone)}</td>
             <td>${esc(a.note || "-")}</td>
-            <td><span class="pill ${a.status === "done" ? "pill-ok" : (a.status === "calling" ? "pill-warn" : "pill-info")}">${a.status === "done" ? "Yakunlandi" : (a.status === "calling" ? "Chaqirildi" : "Kutilmoqda")}</span></td>
+            <td><span class="pill ${a.status === "calling" ? "pill-warn" : "pill-info"}">${a.status === "calling" ? "Chaqirildi" : "Kutilmoqda"}</span></td>
             <td style="white-space:nowrap;">
               ${a.status === "waiting" ? `<button class="btn btn-sm btn-warn call-btn" data-id="${a.id}">Chaqirish</button>` : ""}
-              ${a.status !== "done" ? `<button class="btn btn-sm btn-ok done-btn" data-id="${a.id}">Tugatish</button>` : ""}
+              <button class="btn btn-sm btn-teal finish-stay-btn" data-id="${a.id}" data-stay="stayed">Qoldi</button>
+              <button class="btn btn-sm btn-ok finish-left-btn" data-id="${a.id}" data-stay="left">Qolmadi</button>
               <button class="btn btn-sm btn-outline fill-btn" data-name="${esc(a.patientName)}" data-phone="${esc(a.phone)}">Retsept/Ukol</button>
             </td>
           </tr>
-        `).join("") || '<tr><td colspan="6">Bugun navbat yo‘q.</td></tr>';
+        `).join("") || '<tr><td colspan="6">Hozircha faol navbat yo‘q.</td></tr>';
+
+        document.getElementById("doneBody").innerHTML = doneList.map((a) => {
+          const isStayed = a.stayStatus === "stayed";
+          const stayPill = isStayed
+            ? '<span class="pill pill-warn">Klinikada qoldi</span>'
+            : (a.stayStatus === "left" ? '<span class="pill pill-ok">Klinikada qolmadi</span>' : '<span class="pill pill-info">Yakunlandi</span>');
+          return `
+            <tr class="row-done">
+              <td><strong>№ ${a.queueNumber || "-"}</strong></td>
+              <td><strong>${esc(a.patientName)}</strong></td>
+              <td>${esc(a.phone)}</td>
+              <td>${stayPill}</td>
+              <td>${fmtShortTime(a.doneAtMs || a.createdAtMs)}</td>
+              <td style="white-space:nowrap;">
+                ${isStayed ? `<button class="btn btn-sm btn-ok discharge-btn" data-id="${a.id}">Javob berildi</button>` : ""}
+                <button class="btn btn-sm btn-outline fill-btn" data-name="${esc(a.patientName)}" data-phone="${esc(a.phone)}">Retsept/Ukol</button>
+              </td>
+            </tr>
+          `;
+        }).join("") || '<tr><td colspan="6">Oxirgi 24 soatda tugallangan ko‘riklar yo‘q.</td></tr>';
+
+        document.getElementById("stayedBody").innerHTML = stayedList.map((a) => `
+          <tr>
+            <td><strong>№ ${a.queueNumber || "-"}</strong></td>
+            <td><strong>${esc(a.patientName)}</strong></td>
+            <td>${esc(a.phone)}</td>
+            <td>${esc(a.note || "-")}</td>
+            <td>${fmtShortTime(a.doneAtMs || a.createdAtMs)}</td>
+            <td style="white-space:nowrap;">
+              <button class="btn btn-sm btn-ok discharge-btn" data-id="${a.id}">Javob berildi (Ketdi)</button>
+              <button class="btn btn-sm btn-outline fill-btn" data-name="${esc(a.patientName)}" data-phone="${esc(a.phone)}">Retsept/Ukol</button>
+            </td>
+          </tr>
+        `).join("") || '<tr><td colspan="6">Hozircha klinikada qolgan bemorlar yo‘q.</td></tr>';
 
         document.querySelectorAll(".call-btn").forEach((b) => {
           b.onclick = async () => {
@@ -172,10 +253,26 @@
             showToast("Bemor chaqirildi — ekranida bildirishnoma chiqdi!", "ok");
           };
         });
-        document.querySelectorAll(".done-btn").forEach((b) => {
+        document.querySelectorAll(".finish-stay-btn, .finish-left-btn").forEach((b) => {
           b.onclick = async () => {
-            await updateDoc(doc(db, COLLECTIONS.appointments, b.dataset.id), { status: "done", doneAtMs: Date.now() });
-            showToast("Qabul yakunlandi — keyingi bemorlar navbati siljidi!", "info");
+            const stayed = b.dataset.stay === "stayed";
+            await updateDoc(doc(db, COLLECTIONS.appointments, b.dataset.id), {
+              status: "done",
+              stayStatus: stayed ? "stayed" : "left",
+              stayLabel: stayed ? "Klinikada qoldi" : "Klinikada qolmadi",
+              doneAtMs: Date.now()
+            });
+            showToast(stayed ? "Yakunlandi: bemor klinikada QOLDI. Navbat siljidi!" : "Yakunlandi: bemor QOLMADI (ketdi). Navbat siljidi!", "ok");
+          };
+        });
+        document.querySelectorAll(".discharge-btn").forEach((b) => {
+          b.onclick = async () => {
+            await updateDoc(doc(db, COLLECTIONS.appointments, b.dataset.id), {
+              stayStatus: "left",
+              stayLabel: "Klinikada qolmadi (Javob berildi)",
+              dischargedAtMs: Date.now()
+            });
+            showToast("Bemorga javob berildi — ro‘yxatdan chiqarildi.", "info");
           };
         });
         document.querySelectorAll(".fill-btn").forEach((b) => {
@@ -188,6 +285,7 @@
           };
         });
       });
+
 
       onSnapshot(collection(db, COLLECTIONS.nurseTasks), (snap) => {
         const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
@@ -283,6 +381,7 @@
   </script>
   <script>
     if ("serviceWorker" in navigator) {
+
       window.addEventListener("load", () => {
         navigator.serviceWorker.register("/sw.js").catch(() => {});
       });
@@ -290,3 +389,4 @@
   </script>
 </body>
 </html>
+
