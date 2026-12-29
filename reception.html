@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Qabulxona — Marg'ilon Tibbiy Diagnostika v7.2</title>
+  <title>Qabulxona — Marg'ilon Tibbiy Diagnostika v9</title>
   <meta name="theme-color" content="#0B3B66" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -20,7 +20,7 @@
         <span id="logoMount"></span>
         <span class="brand-text">
           <strong>Marg'ilon Tibbiy Diagnostika</strong>
-          <span>Qabulxona (Registratura) paneli — v7.2</span>
+          <span>Qabulxona (Registratura) paneli — v9</span>
         </span>
       </a>
       <span class="badge-247">● 24/7 Jonli navbat</span>
@@ -34,14 +34,15 @@
         <form id="walkInForm">
           <div class="form-group"><label>Shifokor</label><select id="wDoc" required></select></div>
           <div class="form-grid">
-            <div class="form-group"><label>Bemor ismi</label><input id="wName" placeholder="Bemor F.I.Sh." required /></div>
-            <div class="form-group"><label>Telefon</label><input id="wPhone" type="tel" placeholder="+998 90 123 45 67" required /></div>
+            <div class="form-group"><label>Bemor ismi</label><input id="wName" maxlength="79" placeholder="Bemor F.I.Sh." required /></div>
+            <div class="form-group"><label>Telefon</label><input id="wPhone" maxlength="24" type="tel" placeholder="+998 90 123 45 67" required /></div>
           </div>
-          <div class="form-group"><label>Izoh</label><input id="wNote" placeholder="Qabul sababi (ixtiyoriy)" /></div>
+          <div class="form-group"><label>Izoh</label><input id="wNote" maxlength="499" placeholder="Qabul sababi (ixtiyoriy)" /></div>
           <button type="submit" class="btn btn-primary btn-block">Navbat raqami berish</button>
         </form>
         <div id="walkInResult" class="alert-banner alert-ok hidden" style="margin-top:12px;"></div>
       </div>
+
       <div class="card-soft">
         <h3 style="color:var(--navy);margin-bottom:8px;">Oxirgi 24 soatlik holat</h3>
         <div class="grid-2" style="margin-top:10px;">
@@ -63,17 +64,24 @@
   </main>
 
   <script type="module">
+    import { gate, logout, newAppt, setAppt } from "./mtd-secure.js";
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import {
-      getFirestore, collection, addDoc, updateDoc, doc, onSnapshot, serverTimestamp
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getFirestore, collection, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
     import { firebaseConfig, COLLECTIONS, LOGO_SVG, esc, cleanPhone, todayISO, showToast } from "./firebase-config.js";
 
     document.getElementById("logoMount").innerHTML = LOGO_SVG;
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
-    const DAY_MS = 24 * 60 * 60 * 1000;
+    await gate("reception");
 
+    const out = document.createElement("button");
+    out.textContent = "Chiqish";
+    out.className = "btn btn-sm btn-outline";
+    out.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:99;background:#fff;";
+    out.onclick = async () => { await logout(); location.reload(); };
+    document.body.appendChild(out);
+
+    const DAY_MS = 24 * 60 * 60 * 1000;
     let doctorsList = [];
     let allAppts = [];
 
@@ -81,7 +89,7 @@
       const now = Date.now();
       return allAppts
         .filter((a) => a.doctorId === doctorId && (a.status === "waiting" || a.status === "calling") && (now - (a.createdAtMs || 0)) < DAY_MS)
-        .sort((a, b) => (a.queueNumber || 0) - (b.queueNumber || 0));
+        .sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
     }
 
     onSnapshot(collection(db, COLLECTIONS.doctors), (snap) => {
@@ -93,7 +101,6 @@
       const sel = document.getElementById("wDoc");
       const prev = sel.value;
       sel.innerHTML = '<option value="">— Shifokorni tanlang —</option>' +
-
         doctorsList.map((d) => `<option value="${esc(d.id)}">${esc(d.name)} — ${esc(d.position || "")} (navbat: ${getActiveQueue(d.id).length})</option>`).join("");
       if (prev) sel.value = prev;
     }
@@ -147,12 +154,12 @@
       }).join("") || '<tr><td colspan="7">Navbatlar yo‘q.</td></tr>';
 
       document.querySelectorAll(".call-btn").forEach((b) => {
-        b.onclick = () => updateDoc(doc(db, COLLECTIONS.appointments, b.dataset.id), { status: "calling", calledAtMs: Date.now() });
+        b.onclick = () => setAppt(db, b.dataset.id, { status: "calling", calledAtMs: Date.now() });
       });
       document.querySelectorAll(".stay-btn").forEach((b) => {
         b.onclick = async () => {
           const room = (prompt("Bemor qaysi xona / palatada qoladi? (masalan: 204-palata)", "") || "").trim();
-          await updateDoc(doc(db, COLLECTIONS.appointments, b.dataset.id), {
+          await setAppt(db, b.dataset.id, {
             status: "done", stayStatus: "stayed", stayLabel: "Klinikada qoldi",
             wardRoom: room || "Ko‘rsatilmagan", doneAtMs: Date.now()
           });
@@ -161,7 +168,7 @@
       });
       document.querySelectorAll(".left-btn").forEach((b) => {
         b.onclick = async () => {
-          await updateDoc(doc(db, COLLECTIONS.appointments, b.dataset.id), {
+          await setAppt(db, b.dataset.id, {
             status: "done", stayStatus: "left", stayLabel: "Klinikada qolmadi",
             wardRoom: "", doneAtMs: Date.now()
           });
@@ -175,21 +182,15 @@
       const docId = document.getElementById("wDoc").value;
       const doctor = doctorsList.find((d) => d.id === docId);
       if (!doctor) return;
-      const now = Date.now();
-      const docRecent = allAppts.filter((a) => a.doctorId === docId && (now - (a.createdAtMs || 0)) < DAY_MS);
-      const maxNum = docRecent.reduce((m, a) => Math.max(m, Number(a.queueNumber || 0)), 0);
       const ahead = getActiveQueue(docId).length;
-      const queueNumber = maxNum + 1;
       const phone = document.getElementById("wPhone").value.trim();
 
-      await addDoc(collection(db, COLLECTIONS.appointments), {
+      const queueNumber = await newAppt(db, {
         date: todayISO(),
-        queueNumber,
         doctorId: doctor.id,
         doctorName: doctor.name,
         room: doctor.room || "Klinika",
         patientName: document.getElementById("wName").value.trim(),
-
         phone,
         phoneKey: cleanPhone(phone),
         note: document.getElementById("wNote").value.trim(),
