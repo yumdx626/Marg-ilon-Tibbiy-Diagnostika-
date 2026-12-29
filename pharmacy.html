@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dorixona paneli — Marg'ilon Tibbiy Diagnostika v7.0</title>
+  <title>Dorixona paneli — Marg'ilon Tibbiy Diagnostika v7.2</title>
   <meta name="theme-color" content="#0B3B66" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -93,6 +93,7 @@
               ${statusPill}
             </div>
             <div style="font-size:13.5px;margin-bottom:8px;">
+
               <strong>Bemor:</strong> ${esc(rx.patientName)} (${esc(rx.phone || "-")})<br/>
               <strong>Shifokor:</strong> ${esc(rx.doctorName || "-")} • ${fmtDateTime(rx.createdAtMs)}
             </div>
@@ -188,3 +189,5 @@
   </script>
 </body>
 </html>
+
+ 
