@@ -3,7 +3,7 @@
 // TOPSHIRISHDAN OLDIN: quyidagi qiymatlarni klinikaning yangi bo'sh
 // Firebase loyihasidan olingan kalitlar bilan almashtiring.
 // =========================================================================
-const firebaseConfig = {
+export const firebaseConfig = {
   apiKey: "AIzaSyDd1RNtWdC4rL2Q6DC72t78H_HDisAuWKs",
   authDomain: "marg-ilon-tibbiy-diagnostika.firebaseapp.com",
   projectId: "marg-ilon-tibbiy-diagnostika",
