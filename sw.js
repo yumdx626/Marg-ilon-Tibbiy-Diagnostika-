@@ -1,9 +1,10 @@
 // Marg'ilon Tibbiy Diagnostika v9 — PWA Service Worker + Web Push
-const CACHE_NAME = 'mtd-v9';
+const CACHE_NAME = 'mtd-v9-theme';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/style.css',
+  '/theme.js',
   '/manifest.json',
   '/icon-192.png',
   '/icon-512.png',
